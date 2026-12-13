@@ -1,0 +1,77 @@
+DR MAKGENE'S NOTES: SETTING UP THE LAPTOP (about 20 minutes, once)
+==================================================================
+
+You need: the laptop you consult from, Google Chrome, the internet, and a
+bank card for the AI account (pay as you go).
+
+
+1. PUT THE APP ON THE LAPTOP
+   - Right-click the zip file > Extract All... > extract to your Documents
+     folder. You get a folder "DrMakgenesNotes". Keep it there; don't move it
+     later.
+   - Open the folder and double-click  Start Dr Makgene's Notes (Windows)
+     (On a Mac: right-click "Start Dr Makgene's Notes (Mac)" > Open.)
+   - If Windows says "Windows protected your PC": click "More info", then
+     "Run anyway". If it asks "Do you want to run this file?": click Run.
+   - A black window opens and Chrome opens the app. Leave the black window
+     open while you work (you can minimise it).
+   - In Chrome's address bar, click the "Install" icon (a small screen with an
+     arrow) and Install. The app now has its own icon in the Start menu.
+
+2. THE AI KEY (needed for interpreting and notes)
+   - Go to console.anthropic.com, sign up, add a payment method and some
+     credit under Billing (R200 lasts a long time).
+   - API keys > Create key > copy it.
+   - In the app: Settings > paste it under "AI interpreter and notes".
+
+3. THE GOOGLE KEY (needed for isiXhosa, Sesotho, Setswana and Sepedi)
+   Chrome understands English, Afrikaans and isiZulu by itself. For the other
+   languages the app sends the patient's voice to Google.
+   - Go to console.cloud.google.com, sign in with a Google account, accept,
+     and create a project ("Dr Makgene's Notes"). Add billing when asked
+     (Google gives free credit; a consultation costs a few cents).
+   - In the search bar find "Cloud Speech-to-Text API" > Enable.
+     Then "Cloud Translation API" > Enable.
+   - Search "Credentials" > Create credentials > API key > copy it.
+     (Click "Edit API key" and restrict it to those two APIs.)
+   - In the app: Settings > Speech > paste it under "Google Cloud API key".
+
+4. YOUR DETAILS AND A PIN
+   - Settings: your name as signed, practice number, HPCSA number.
+   - Set a PIN. Patient records are locked with it. If you forget the PIN,
+     the records cannot be opened, by anyone.
+
+5. CHECK EVERYTHING (the evening before)
+   - Click "Check" at the top and run each test:
+     1 AI: should show a translation and "Note written".
+     2 Microphone: speak; then play a voice note on your cellphone's speaker
+       next to the laptop, to be sure it hears the phone.
+     3 Listening: test isiXhosa, Sesotho, Setswana, Sepedi and isiZulu. Ask
+       someone to speak, or play a WhatsApp voice note in that language on
+       the speakerphone. Check the words come out right.
+     4 The table shows which languages the laptop can read aloud. For the
+       others, use the WhatsApp / SMS buttons to send your words.
+   - Do one practice consultation with a family member on a phone call.
+
+
+EVERY CONSULTATION DAY
+   - Double-click "Start Dr Makgene's Notes" (or open the installed app).
+   - New consultation > Phone call > the patient's language > their cellphone
+     number > Start.
+   - Put your cellphone on speaker, next to the laptop. Tap "Patient" while
+     they talk and "Me" while you talk.
+   - At the end: "End & finish note", check the note, then Copy or Print.
+
+
+KEEP IN MIND
+   - Records stay on this laptop, in Chrome. Use the same laptop and the same
+     Chrome profile. Don't clear Chrome's "site data".
+   - Make a backup each week: Settings > Your data > Back up. The backup
+     file is NOT encrypted: it holds patient records in plain text. Keep it
+     on an encrypted USB stick or in a password-protected place, never in
+     email or WhatsApp.
+   - The AI makes mistakes. Read the interpretation and the note; you sign
+     them. When an interpretation looks wrong, ask the patient again in
+     simpler words.
+   - Without internet the app still opens: phrasebook, typing and an offline
+     note. Recordings are interpreted when the internet is back.

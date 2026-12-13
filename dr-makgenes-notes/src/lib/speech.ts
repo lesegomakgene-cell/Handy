@@ -45,7 +45,7 @@ export function browserRecognitionAvailable(): boolean {
 export interface LiveRecognizerEvents {
   onInterim(text: string): void;
   onFinal(text: string): void;
-  onError(message: string): void;
+  onError(message: string, code?: string): void;
 }
 
 export class LiveRecognizer {
@@ -93,6 +93,7 @@ export class LiveRecognizer {
       };
       this.events.onError(
         why[e.error] ?? `Speech recognition error: ${e.error}`,
+        e.error,
       );
     };
     // Chrome ends sessions after a pause; keep listening until told to stop.

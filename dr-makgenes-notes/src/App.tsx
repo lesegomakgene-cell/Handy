@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import {
   BookOpen,
+  ClipboardCheck,
   Home as HomeIcon,
   Lock,
   Settings as SettingsIcon,
@@ -14,6 +15,7 @@ import Consult from "./components/Consult";
 import SettingsPage from "./components/SettingsPage";
 import PhrasebookPage from "./components/PhrasebookPage";
 import LockScreen from "./components/LockScreen";
+import CheckPage from "./components/CheckPage";
 
 export default function App() {
   const {
@@ -66,7 +68,7 @@ export default function App() {
   if (locked) return <LockScreen />;
 
   const nav = (
-    name: "home" | "phrasebook" | "settings",
+    name: "home" | "phrasebook" | "settings" | "check",
     label: string,
     Icon: typeof HomeIcon,
   ) => (
@@ -96,6 +98,7 @@ export default function App() {
           {nav("home", "Consultations", HomeIcon)}
           {nav("phrasebook", "Phrasebook", BookOpen)}
           {nav("settings", "Settings", SettingsIcon)}
+          {nav("check", "Check", ClipboardCheck)}
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <span
@@ -123,6 +126,7 @@ export default function App() {
         {view.name === "consult" && <Consult id={view.id} />}
         {view.name === "settings" && <SettingsPage />}
         {view.name === "phrasebook" && <PhrasebookPage />}
+        {view.name === "check" && <CheckPage />}
       </main>
 
       <div

@@ -26,6 +26,14 @@ During a **live consultation** it:
 6. Watch the note fill in on the right. **Write note with AI** gives the full note; **End & finish note** finalises it. Copy it into your practice system, or print / save as PDF.
 7. **Documents** and **Assistant** write sick notes, referrals and scripts. Placeholders such as `[patient name]` are filled in on your device when you print or copy.
 
+## Putting it on her laptop
+
+`bun run package` builds `release/DrMakgenesNotes.zip`: the app, a launcher for Windows (`Start Dr Makgene's Notes (Windows).bat`, a small PowerShell web server, nothing to install) and Mac, and `START HERE.txt`, the step-by-step setup guide for the doctor.
+
+The launcher serves the app at `http://localhost:4173`. Chrome treats localhost as secure, so the microphone, installing and offline use all work. Keep that address: the browser stores the records under it. Once opened, the app also opens without the launcher running, from the copy the browser keeps.
+
+Before the first consultation, run **Check** (top bar): real AI calls, the microphone, listening in each language and the read-aloud voices.
+
 ## Consulting by cellphone
 
 Most consultations are ordinary cellphone calls, so **Phone call** is the default (change it in Settings → Speech).
@@ -34,6 +42,8 @@ Most consultations are ordinary cellphone calls, so **Phone call** is the defaul
 2. Tap **Patient** while they talk and **Me** while you talk. The patient's words appear in English for you.
 3. Your words are **read aloud in the patient's language** by the laptop, so the patient hears them through the call. The app ignores what the microphone picks up while it is reading aloud, so it doesn't interpret its own voice.
 4. Each of your lines, and the patient instructions in the note, has **WhatsApp** and **SMS** buttons that open the message already written to the patient's number. Check it and press send. This is how the patient gets your words in writing, and the way to reach them when the laptop has no voice for their language.
+
+Listening: Chrome's own recognition handles English, Afrikaans and isiZulu. isiXhosa, Sesotho, Setswana, Sepedi and the others are sent to Google speech-to-text when a Google key is set (Settings → Speech lists them; untick one to use the browser). If Chrome refuses a language mid-call, the app switches it to Google by itself. Google's support for each language and model varies: test each one under **Check**.
 
 Voices: Windows and Chrome have an Afrikaans voice and sometimes isiZulu. Most other South African languages have no voice on a laptop; the app tells you once per consultation and you use WhatsApp or SMS instead. Speakerphone sound is quieter and noisier than a headset, so speak clearly and keep the phone near the laptop; Google speech recognition copes with it better than the browser's built-in one.
 

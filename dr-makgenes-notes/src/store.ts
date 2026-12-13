@@ -39,7 +39,8 @@ export type View =
   | { name: "home" }
   | { name: "consult"; id: string }
   | { name: "settings" }
-  | { name: "phrasebook" };
+  | { name: "phrasebook" }
+  | { name: "check" };
 
 export interface Toast {
   id: string;

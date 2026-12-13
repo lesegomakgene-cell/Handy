@@ -146,6 +146,12 @@ export interface Settings {
   /** How consultations usually happen; preselected for each new one. */
   defaultChannel: Channel;
   langOverrides: LangCodeOverrides;
+  /**
+   * Languages the browser's own recognition handles badly or not at all: with
+   * browser recognition chosen, these are recorded and sent to Google (or the
+   * transcription server) instead, when one is set up.
+   */
+  cloudSttLangs: LangCode[];
 
   /** Speak the doctor's translated words aloud when the device has a voice for the language. */
   speakTranslations: boolean;
@@ -172,6 +178,7 @@ export const DEFAULT_SETTINGS: Settings = {
   captureMode: "push-to-talk",
   defaultChannel: "phone",
   langOverrides: {},
+  cloudSttLangs: ["xh", "st", "tn", "nso", "ts", "ve", "ss", "nr"],
   speakTranslations: true,
   autoNoteEvery: 6,
   autoLockMinutes: 10,

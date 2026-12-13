@@ -13,6 +13,10 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>,
 );
 
+// Ask the browser to keep the records even when the disk runs low: without
+// this, Chrome may clear a site's stored data to free space.
+void navigator.storage?.persist?.().catch(() => false);
+
 // Offline support: the service worker is built with the app (see vite.config.ts).
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {

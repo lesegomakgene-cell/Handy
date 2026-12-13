@@ -9,7 +9,7 @@ import {
   Square,
 } from "lucide-react";
 import { useStore } from "../store";
-import { engineCode, lang } from "../lib/languages";
+import { engineCode, lang, type LangCode } from "../lib/languages";
 import type { Consultation, Settings, Speaker } from "../lib/types";
 import {
   LiveRecognizer,
@@ -26,15 +26,21 @@ const SILENCE_MS = 900;
 
 type CaptureKind = "live" | "record" | "none";
 
-function canRecordForLater(s: Settings): boolean {
+export function canRecordForLater(s: Settings): boolean {
   if (s.sttEngine === "openai-compatible") return !!s.openaiSttUrl;
   return !!s.googleApiKey;
 }
 
-/** How a microphone line is captured right now, given the engine and the network. */
-function micCapture(s: Settings, online: boolean): CaptureKind {
+/** How a microphone line is captured right now, given the engine, the language and the network. */
+export function micCapture(
+  s: Settings,
+  online: boolean,
+  code: LangCode,
+): CaptureKind {
   if (s.sttEngine === "typing") return "none";
   if (s.sttEngine === "webspeech") {
+    const browserWeak = (s.cloudSttLangs ?? []).includes(code);
+    if (browserWeak && canRecordForLater(s)) return "record";
     if (online && browserRecognitionAvailable()) return "live";
     return canRecordForLater(s) ? "record" : "none";
   }
@@ -48,7 +54,8 @@ export default function CaptureBar({
   c: Consultation;
   onInterim: (v: { speaker: Speaker; text: string } | null) => void;
 }) {
-  const { settings, online, addSpeech, addRecording, toast } = useStore();
+  const { settings, online, addSpeech, addRecording, toast, saveSettings } =
+    useStore();
   const [active, setActive] = useState<Speaker | null>(null);
   const [twoChannel, setTwoChannel] = useState(false);
   const [levels, setLevels] = useState<Record<Speaker, number>>({
@@ -91,7 +98,7 @@ export default function CaptureBar({
   const captureMic = useCallback(
     async (speaker: Speaker) => {
       const code = speaker === "doctor" ? "en" : c.patientLang;
-      const kind = micCapture(settings, online);
+      const kind = micCapture(settings, online, code);
       if (kind === "none") {
         throw new Error(
           online
@@ -116,7 +123,27 @@ export default function CaptureBar({
               if (appVoiceHeard(started, Date.now())) return;
               addSpeech(c.id, speaker, t);
             },
-            onError: fail,
+            onError: (msg, errCode) => {
+              // Chrome can't do this language: use Google / the server for it from now on.
+              if (
+                errCode === "language-not-supported" &&
+                canRecordForLater(settings)
+              ) {
+                rec.current?.stop();
+                rec.current = null;
+                void saveSettings({
+                  cloudSttLangs: [
+                    ...new Set([...(settings.cloudSttLangs ?? []), code]),
+                  ],
+                });
+                toast(
+                  `The browser can't recognise ${lang(code).name}. Switched to ${settings.sttEngine === "openai-compatible" ? "the transcription server" : "Google"} for it: tap ${speaker === "doctor" ? "Me" : "Patient"} again.`,
+                );
+                stopAll();
+                return;
+              }
+              fail(msg);
+            },
           },
         );
         r.start();
@@ -147,6 +174,9 @@ export default function CaptureBar({
       addSpeech,
       addRecording,
       fail,
+      saveSettings,
+      stopAll,
+      toast,
     ],
   );
 
@@ -213,7 +243,15 @@ export default function CaptureBar({
     setTyped("");
   }
 
-  const kind = micCapture(settings, online);
+  const patientKind = micCapture(settings, online, c.patientLang);
+  const doctorKind = micCapture(settings, online, "en");
+  // For the notices below: "none" only if neither side can listen.
+  const kind =
+    patientKind === "none"
+      ? doctorKind
+      : doctorKind === "none"
+        ? patientKind
+        : patientKind;
   const patientName = lang(c.patientLang).name;
   const disabled = c.status !== "active";
   const phone = c.channel === "phone";
@@ -247,21 +285,21 @@ export default function CaptureBar({
             who="patient"
             active={active === "patient"}
             level={levels.patient}
-            disabled={disabled || kind === "none"}
+            disabled={disabled || patientKind === "none"}
             onClick={() => void toggle("patient")}
             title={`Patient speaking (${patientName})`}
             hint="Alt+P"
-            recording={kind === "record"}
+            recording={patientKind === "record"}
           />
           <SpeakButton
             who="doctor"
             active={active === "doctor"}
             level={levels.doctor}
-            disabled={disabled || kind === "none"}
+            disabled={disabled || doctorKind === "none"}
             onClick={() => void toggle("doctor")}
             title="Me speaking (English)"
             hint="Alt+D"
-            recording={kind === "record"}
+            recording={doctorKind === "record"}
           />
         </div>
       )}
@@ -327,6 +365,18 @@ export default function CaptureBar({
           talk.
         </p>
       )}
+      {patientKind === "live" &&
+        !["en", "af", "zu"].includes(c.patientLang) &&
+        !disabled && (
+          <p
+            className="mt-1.5 flex items-center gap-1.5 text-xs text-ochre"
+            data-testid="weak-lang-hint"
+          >
+            <MicOff size={12} /> Chrome may not understand {patientName}. If the
+            patient's words come out wrong, type what you can, and add a Google
+            key in Settings → Speech before the next consultation.
+          </p>
+        )}
       {kind === "none" && !disabled && (
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
           <MicOff size={12} />{" "}

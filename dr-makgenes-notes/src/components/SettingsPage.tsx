@@ -271,6 +271,47 @@ export default function SettingsPage() {
               transcribe later.
             </p>
           </div>
+          {settings.sttEngine === "webspeech" && (
+            <fieldset data-testid="cloud-langs">
+              <legend className="label">
+                Send these languages to{" "}
+                {settings.googleApiKey
+                  ? "Google"
+                  : "Google (needs the key above)"}{" "}
+                instead of the browser
+              </legend>
+              <p className="mb-2 text-xs text-muted">
+                Chrome's own recognition handles English, Afrikaans and isiZulu.
+                For the others it may refuse or mis-hear, so they are recorded
+                and sent to Google. Check each one under{" "}
+                <b>Check before consultations</b>.
+              </p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {LANGUAGES.filter((l) => l.code !== "en").map((l) => (
+                  <label
+                    key={l.code}
+                    className="flex items-center gap-1.5 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={settings.cloudSttLangs.includes(l.code)}
+                      onChange={(e) =>
+                        set(
+                          "cloudSttLangs",
+                          e.target.checked
+                            ? [...settings.cloudSttLangs, l.code]
+                            : settings.cloudSttLangs.filter(
+                                (x) => x !== l.code,
+                              ),
+                        )
+                      }
+                    />
+                    {l.name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           {settings.sttEngine === "openai-compatible" && (
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="sm:col-span-3">
