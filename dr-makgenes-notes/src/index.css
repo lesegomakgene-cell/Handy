@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f7f5f0;
+  --color-card: #ffffff;
+  --color-ink: #17211f;
+  --color-muted: #5d6b67;
+  --color-line: #e3ded3;
+  --color-brand: #0f5c4d;
+  --color-brand-dark: #0a4439;
+  --color-brand-soft: #e3efe9;
+  --color-ochre: #c98a1a;
+  --color-ochre-soft: #fbf0d9;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbe7e5;
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-primary {
+  @apply btn bg-brand text-white hover:bg-brand-dark;
+}
+
+@utility btn-ghost {
+  @apply btn text-ink hover:bg-black/5;
+}
+
+@utility btn-outline {
+  @apply btn border border-line bg-card text-ink hover:bg-black/[0.03];
+}
+
+@utility input {
+  @apply w-full rounded-lg border border-line bg-card px-3 py-2 text-sm outline-none placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/20;
+}
+
+@utility label {
+  @apply mb-1 block text-xs font-semibold tracking-wide text-muted uppercase;
+}
+
+@utility card {
+  @apply rounded-xl border border-line bg-card;
+}
+
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(15 92 77 / 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgb(15 92 77 / 0);
+  }
+}
+.listening {
+  animation: pulse-ring 1.4s ease-out infinite;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

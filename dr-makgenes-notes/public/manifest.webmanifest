@@ -1,0 +1,18 @@
+{
+  "name": "Dr Makgene's Notes",
+  "short_name": "Dr Makgene",
+  "description": "Live two-way translation in South Africa's 11 official languages and automatic clinical notes for telehealth consultations.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5f0",
+  "theme_color": "#0f5c4d",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

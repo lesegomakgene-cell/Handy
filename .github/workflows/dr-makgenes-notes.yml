@@ -1,0 +1,22 @@
+name: Dr Makgene's Notes
+
+on:
+  push:
+    paths: ["dr-makgenes-notes/**", ".github/workflows/dr-makgenes-notes.yml"]
+  pull_request:
+    paths: ["dr-makgenes-notes/**", ".github/workflows/dr-makgenes-notes.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dr-makgenes-notes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e
