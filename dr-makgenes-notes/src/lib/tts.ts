@@ -35,9 +35,35 @@ export function speak(
     voices.find((v) => v.lang.toLowerCase().includes("za")) ?? voices[0];
   u.lang = u.voice.lang;
   u.rate = 0.92;
+  u.volume = 1;
   speechSynthesis.cancel();
+  // Mark the app as speaking from now, before the voice starts, so the
+  // microphone ignores it from the first syllable.
+  speakingSince = Date.now();
+  speakingUntil = Infinity;
+  const done = () => {
+    speakingUntil = Date.now();
+  };
+  u.onend = done;
+  u.onerror = done;
   speechSynthesis.speak(u);
   return true;
+}
+
+let speakingSince = 0;
+let speakingUntil = 0;
+
+/**
+ * True while the app's own voice is playing, and for a moment after.
+ *
+ * On a speakerphone call the laptop's microphone hears everything, including
+ * the translation the app reads out. Anything heard in this window is the app
+ * itself, not the doctor or the patient, and is dropped.
+ */
+export function appVoiceHeard(startedAt: number, endedAt = startedAt): boolean {
+  if (!speakingSince) return false;
+  const tail = 800;
+  return startedAt <= speakingUntil + tail && endedAt >= speakingSince;
 }
 
 // Voices load asynchronously in Chrome.

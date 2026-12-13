@@ -17,14 +17,25 @@ During a **live consultation** it:
 
 1. Open the app in **Chrome or Edge** on the laptop you consult from, and install it (the install icon in the address bar) so it opens like a normal program, even offline.
 2. **Settings** → enter your name, practice number and HPCSA number, and your **Anthropic API key** (create one at console.anthropic.com → API keys). Set a **PIN** to encrypt patient records on the device.
-3. **New consultation** → pick the patient's language → Start.
+3. **New consultation** → choose _Phone call_ or _Video call_, pick the patient's language → Start.
 4. Talk:
    - **Tap who is speaking**: tap _Patient_ or _Me_ (or press Alt+P / Alt+D) as you take turns; or type.
    - **Listen to the call** (Settings → Speech → Capture): your microphone is you, and the video call's sound is the patient, both at once, hands-free. Share the call's browser tab with "share tab audio" ticked. Wear headphones.
    - **Phrases** tab: tap a ready phrase to say it in the patient's language, which also works offline.
-5. Click **Patient screen** and share that window in the call, so the patient reads your words in their language.
+5. On a video call, click **Patient screen** and share that window in the call, so the patient reads your words in their language.
 6. Watch the note fill in on the right. **Write note with AI** gives the full note; **End & finish note** finalises it. Copy it into your practice system, or print / save as PDF.
 7. **Documents** and **Assistant** write sick notes, referrals and scripts. Placeholders such as `[patient name]` are filled in on your device when you print or copy.
+
+## Consulting by cellphone
+
+Most consultations are ordinary cellphone calls, so **Phone call** is the default (change it in Settings → Speech).
+
+1. Call the patient on your cellphone and put it **on speaker, close to the laptop**. Start the consultation in the app with _Phone call_ and the patient's cellphone number.
+2. Tap **Patient** while they talk and **Me** while you talk. The patient's words appear in English for you.
+3. Your words are **read aloud in the patient's language** by the laptop, so the patient hears them through the call. The app ignores what the microphone picks up while it is reading aloud, so it doesn't interpret its own voice.
+4. Each of your lines, and the patient instructions in the note, has **WhatsApp** and **SMS** buttons that open the message already written to the patient's number. Check it and press send. This is how the patient gets your words in writing, and the way to reach them when the laptop has no voice for their language.
+
+Voices: Windows and Chrome have an Afrikaans voice and sometimes isiZulu. Most other South African languages have no voice on a laptop; the app tells you once per consultation and you use WhatsApp or SMS instead. Speakerphone sound is quieter and noisier than a headset, so speak clearly and keep the phone near the laptop; Google speech recognition copes with it better than the browser's built-in one.
 
 ## Speech engines
 

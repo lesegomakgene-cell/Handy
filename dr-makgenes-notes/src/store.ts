@@ -4,6 +4,7 @@ import { createLock, unlock as unlockWith } from "./lib/crypto";
 import type { LangCode } from "./lib/languages";
 import { lang } from "./lib/languages";
 import type {
+  Channel,
   ClinicalNote,
   Consultation,
   ConsultDocument,
@@ -101,6 +102,7 @@ interface State {
     patient: Patient,
     patientLang: LangCode,
     reason: string,
+    channel?: Channel,
   ): string;
   updateConsultation(id: string, fn: (c: Consultation) => void): void;
   deleteConsultation(id: string): Promise<void>;
@@ -153,6 +155,7 @@ export function broadcast(msg: CaptionMessage) {
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const inFlight = new Set<string>();
 const sinceNote = new Map<string, number>();
+const noVoiceWarned = new Set<string>();
 
 function aiReady(s: Settings) {
   return (
@@ -375,8 +378,21 @@ export const useStore = create<State>((set, get) => {
       lang: c.patientLang,
       at: u.at,
     });
-    if (u.speaker === "doctor" && s.speakTranslations && c.status === "active")
-      speak(u.translation, u.translationLang, s.langOverrides);
+    if (u.speaker === "doctor" && c.status === "active") {
+      const spoken =
+        s.speakTranslations &&
+        speak(u.translation, u.translationLang, s.langOverrides);
+      // On a phone call the patient can't see a screen: if the laptop can't say
+      // it either, the doctor must send it. Say so once per consultation.
+      if (!spoken && c.channel === "phone" && !noVoiceWarned.has(id)) {
+        noVoiceWarned.add(id);
+        get().toast(
+          s.speakTranslations
+            ? `This laptop has no ${lang(u.translationLang).name} voice to read your words to the patient. Use the WhatsApp or SMS button on your line to send them.`
+            : `Reading aloud is off (Settings). Use the WhatsApp or SMS button on your line to send your words to the patient.`,
+        );
+      }
+    }
 
     const n = (sinceNote.get(id) ?? 0) + 1;
     sinceNote.set(id, n);
@@ -497,7 +513,7 @@ export const useStore = create<State>((set, get) => {
       await db.put("kv", "settings", settings);
     },
 
-    startConsultation(patient, patientLang, reason) {
+    startConsultation(patient, patientLang, reason, channel) {
       const id = newId();
       const now = Date.now();
       const c: Consultation = {
@@ -512,6 +528,7 @@ export const useStore = create<State>((set, get) => {
         documents: [],
         agentChat: [],
         status: "active",
+        channel: channel ?? get().settings.defaultChannel,
       };
       set({
         consultations: { ...get().consultations, [id]: c },

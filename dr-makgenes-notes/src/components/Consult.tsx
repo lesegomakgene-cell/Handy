@@ -157,14 +157,16 @@ export default function Consult({ id }: { id: string }) {
           </select>
         </label>
         <div className="ml-auto flex gap-2">
-          <button
-            className="btn-outline"
-            onClick={openPatientScreen}
-            title="Big captions in the patient's language: share this window in the video call"
-          >
-            <MonitorPlay size={16} />{" "}
-            <span className="hidden md:inline">Patient screen</span>
-          </button>
+          {c.channel !== "phone" && (
+            <button
+              className="btn-outline"
+              onClick={openPatientScreen}
+              title="Big captions in the patient's language: share this window in the video call"
+            >
+              <MonitorPlay size={16} />{" "}
+              <span className="hidden md:inline">Patient screen</span>
+            </button>
+          )}
           {active ? (
             <button
               className="btn-primary"

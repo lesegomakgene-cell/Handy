@@ -5,6 +5,7 @@ import {
   MicOff,
   MonitorSpeaker,
   Send,
+  Smartphone,
   Square,
 } from "lucide-react";
 import { useStore } from "../store";
@@ -18,6 +19,10 @@ import {
   microphoneStream,
   stopStream,
 } from "../lib/speech";
+import { appVoiceHeard } from "../lib/tts";
+
+/** The pause SegmentRecorder waits for before it ends an utterance. */
+const SILENCE_MS = 900;
 
 type CaptureKind = "live" | "record" | "none";
 
@@ -53,6 +58,7 @@ export default function CaptureBar({
   const [typed, setTyped] = useState("");
   const [typedSpeaker, setTypedSpeaker] = useState<Speaker>("doctor");
   const rec = useRef<LiveRecognizer | null>(null);
+  const phraseStart = useRef<number | null>(null);
   const recorders = useRef<SegmentRecorder[]>([]);
   const streams = useRef<MediaStream[]>([]);
 
@@ -97,9 +103,17 @@ export default function CaptureBar({
         const r = new LiveRecognizer(
           engineCode(code, "webSpeech", settings.langOverrides)!,
           {
-            onInterim: (t) => onInterim(t ? { speaker, text: t } : null),
+            onInterim: (t) => {
+              if (t && phraseStart.current === null)
+                phraseStart.current = Date.now();
+              onInterim(t ? { speaker, text: t } : null);
+            },
             onFinal: (t) => {
+              const started = phraseStart.current ?? Date.now();
+              phraseStart.current = null;
               onInterim(null);
+              // The microphone heard the app reading a translation aloud: not a person.
+              if (appVoiceHeard(started, Date.now())) return;
               addSpeech(c.id, speaker, t);
             },
             onError: fail,
@@ -112,7 +126,13 @@ export default function CaptureBar({
       const stream = await microphoneStream();
       streams.current.push(stream);
       const r = new SegmentRecorder(stream, {
-        onSegment: (blob) => void addRecording(c.id, speaker, blob),
+        silenceMs: SILENCE_MS,
+        onSegment: (blob, durationMs) => {
+          // The recording runs from the first sound to the end of the pause after it.
+          const now = Date.now();
+          if (appVoiceHeard(now - durationMs, now - SILENCE_MS)) return;
+          void addRecording(c.id, speaker, blob);
+        },
         onLevel: (l) => setLevels((x) => ({ ...x, [speaker]: l })),
       });
       r.start();
@@ -196,6 +216,7 @@ export default function CaptureBar({
   const kind = micCapture(settings, online);
   const patientName = lang(c.patientLang).name;
   const disabled = c.status !== "active";
+  const phone = c.channel === "phone";
 
   return (
     <div className="no-print border-t border-line bg-card p-3">
@@ -283,7 +304,7 @@ export default function CaptureBar({
         >
           <Send size={16} />
         </button>
-        {!twoChannel && settings.captureMode === "two-channel" && (
+        {!twoChannel && !phone && settings.captureMode === "two-channel" && (
           <button
             type="button"
             className="btn-outline shrink-0"
@@ -296,6 +317,16 @@ export default function CaptureBar({
           </button>
         )}
       </form>
+      {phone && kind !== "none" && !disabled && (
+        <p
+          className="mt-1.5 flex items-center gap-1.5 text-xs text-muted"
+          data-testid="phone-hint"
+        >
+          <Smartphone size={12} /> Phone call: put your cellphone on speaker,
+          close to this laptop. Tap Patient while they talk and Me while you
+          talk.
+        </p>
+      )}
       {kind === "none" && !disabled && (
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
           <MicOff size={12} />{" "}

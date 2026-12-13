@@ -18,7 +18,10 @@ async function setup(page: Page) {
   return log;
 }
 
-async function startZulu(page: Page) {
+async function startZulu(page: Page, channel: "Phone" | "Video" = "Video") {
+  await page
+    .getByRole("radio", { name: new RegExp(`^${channel} call`) })
+    .click();
   await page.getByRole("radio", { name: /isiZulu/ }).click();
   await page.getByLabel("Patient name").fill("Thandi Nkosi");
   await page.getByLabel("SA ID number").fill("8501150123088");
@@ -152,4 +155,37 @@ test("records survive a reload and are encrypted under a PIN", async ({
   await page.getByLabel("PIN").fill("2468");
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByText("Thandi Nkosi · 41y · female")).toBeVisible();
+});
+
+test("phone call: speakerphone hint, no patient screen, WhatsApp and SMS ready to send", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByLabel("Patient's cellphone").fill("082 123 4567");
+  await startZulu(page, "Phone");
+
+  await expect(page.getByTestId("phone-hint")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Patient screen/ }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Listen to call/ }),
+  ).toHaveCount(0);
+
+  await say(page, "Me", "Do you have chest pain?");
+  const line = page.getByTestId("line-doctor").first();
+  await expect(line.getByTestId("translation")).toHaveText(
+    "Ingabe unobuhlungu esifubeni?",
+  );
+  await expect(line.getByTestId("send-whatsapp")).toHaveAttribute(
+    "data-href",
+    "https://wa.me/27821234567?text=Ingabe%20unobuhlungu%20esifubeni%3F",
+  );
+  await expect(line.getByTestId("send-sms")).toHaveAttribute(
+    "data-href",
+    "sms:+27821234567?body=Ingabe%20unobuhlungu%20esifubeni%3F",
+  );
+  // Headless Chromium has no isiZulu voice: the doctor is told once to send it instead.
+  await expect(page.getByText(/no isiZulu voice/)).toBeVisible();
+  await page.screenshot({ path: "test-results/phone-call.png" });
 });

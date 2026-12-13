@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
+  MessageCircle,
+  MessageSquare,
   CloudOff,
   Copy,
   Loader2,
@@ -15,6 +17,7 @@ import { lang } from "../lib/languages";
 import type { Consultation, TranslationSource, Utterance } from "../lib/types";
 import { suggestPhrase } from "../lib/phrasebook";
 import { speak } from "../lib/tts";
+import { openLink, smsLink, whatsappLink } from "../lib/messaging";
 
 const SOURCE_LABEL: Record<TranslationSource, string> = {
   claude: "AI interpreter",
@@ -43,10 +46,22 @@ export default function Conversation({
         <div className="max-w-md">
           <p className="font-serif text-xl">{lang(c.patientLang).greeting}!</p>
           <p className="mt-2 text-sm text-muted">
-            Press <b>Doctor</b> or <b>Patient</b> below and speak, or type. Each
-            line appears here in both languages: the patient's words in English
-            for you, and yours in {lang(c.patientLang).name} for the patient.
-            The note on the right writes itself as you talk.
+            {c.channel === "phone" ? (
+              <>
+                Put your cellphone on speaker next to this laptop. Tap{" "}
+                <b>Patient</b> while they talk and <b>Me</b> while you talk. You
+                see their words in English; yours are read aloud in{" "}
+                {lang(c.patientLang).name} and can be sent by WhatsApp or SMS.
+                The note on the right writes itself as you talk.
+              </>
+            ) : (
+              <>
+                Press <b>Doctor</b> or <b>Patient</b> below and speak, or type.
+                Each line appears here in both languages: the patient's words in
+                English for you, and yours in {lang(c.patientLang).name} for the
+                patient. The note on the right writes itself as you talk.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -206,6 +221,10 @@ function Line({ c, u }: { c: Consultation; u: Utterance }) {
             </div>
           )}
 
+        {doctor && c.channel === "phone" && u.translation && (
+          <SendRow c={c} text={u.translation} />
+        )}
+
         {u.flags && u.flags.length > 0 && (
           <ul
             className={`mt-2 space-y-1 rounded-lg px-2 py-1.5 text-xs ${doctor ? "bg-white/10" : "bg-white/70"}`}
@@ -349,6 +368,49 @@ function EditBox({
           Save
         </button>
       </div>
+    </div>
+  );
+}
+
+/** WhatsApp / SMS buttons that send a translated line to the patient's cellphone. */
+export function SendRow({
+  c,
+  text,
+  light = false,
+}: {
+  c: Consultation;
+  text: string;
+  light?: boolean;
+}) {
+  const phone = c.patient.phone;
+  const wa = whatsappLink(phone, text);
+  const sms = smsLink(phone, text);
+  const cls = light
+    ? "btn-ghost text-xs"
+    : "rounded-lg bg-white/15 px-2 py-1 text-xs hover:bg-white/25";
+  return (
+    <div
+      className="mt-2 flex flex-wrap items-center gap-1.5"
+      data-testid="send-row"
+    >
+      <button
+        className={`inline-flex items-center gap-1 ${cls}`}
+        onClick={() => openLink(wa)}
+        data-testid="send-whatsapp"
+        data-href={wa}
+        title={phone ? `WhatsApp to ${phone}` : "Choose the chat in WhatsApp"}
+      >
+        <MessageCircle size={13} /> WhatsApp
+      </button>
+      <button
+        className={`inline-flex items-center gap-1 ${cls}`}
+        onClick={() => openLink(sms)}
+        data-testid="send-sms"
+        data-href={sms}
+        title={phone ? `SMS to ${phone}` : "Choose the number in Messages"}
+      >
+        <MessageSquare size={13} /> SMS
+      </button>
     </div>
   );
 }

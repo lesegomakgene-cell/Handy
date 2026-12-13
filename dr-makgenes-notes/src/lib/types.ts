@@ -99,7 +99,12 @@ export interface Patient {
   folderNumber: string;
   age: string;
   sex: "" | "female" | "male" | "other";
+  /** Cellphone number, for sending translated messages. Stays on the device. */
+  phone?: string;
 }
+
+/** How the doctor reaches the patient. */
+export type Channel = "phone" | "video";
 
 export interface Consultation {
   id: string;
@@ -114,6 +119,8 @@ export interface Consultation {
   documents: ConsultDocument[];
   agentChat: AgentMessage[];
   status: "active" | "completed";
+  /** Missing on consultations made before phone calls were supported: video. */
+  channel?: Channel;
 }
 
 export type SttEngine = "webspeech" | "google" | "openai-compatible" | "typing";
@@ -136,6 +143,8 @@ export interface Settings {
   openaiSttModel: string;
   translateEngine: TranslateEngine;
   captureMode: CaptureMode;
+  /** How consultations usually happen; preselected for each new one. */
+  defaultChannel: Channel;
   langOverrides: LangCodeOverrides;
 
   /** Speak the doctor's translated words aloud when the device has a voice for the language. */
@@ -161,6 +170,7 @@ export const DEFAULT_SETTINGS: Settings = {
   openaiSttModel: "whisper-1",
   translateEngine: "claude",
   captureMode: "push-to-talk",
+  defaultChannel: "phone",
   langOverrides: {},
   speakTranslations: true,
   autoNoteEvery: 6,

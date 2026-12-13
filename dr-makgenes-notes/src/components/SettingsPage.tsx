@@ -341,6 +341,20 @@ export default function SettingsPage() {
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm">
+            New consultations are usually
+            <select
+              className="input w-auto py-1"
+              value={settings.defaultChannel}
+              onChange={(e) =>
+                set("defaultChannel", e.target.value as "phone" | "video")
+              }
+              data-testid="default-channel"
+            >
+              <option value="phone">phone calls (cellphone on speaker)</option>
+              <option value="video">video calls</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={settings.speakTranslations}

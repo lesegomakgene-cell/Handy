@@ -4,12 +4,14 @@ import {
   FileText,
   Play,
   Search,
+  Smartphone,
   Trash2,
   TriangleAlert,
+  Video,
 } from "lucide-react";
 import { useStore } from "../store";
 import { LANGUAGES, lang, type LangCode } from "../lib/languages";
-import type { Patient } from "../lib/types";
+import type { Channel, Patient } from "../lib/types";
 import { patientLine } from "../lib/export";
 
 const EMPTY_PATIENT: Patient = {
@@ -52,6 +54,7 @@ export default function Home() {
     settings.defaultPatientLang,
   );
   const [reason, setReason] = useState("");
+  const [channel, setChannel] = useState<Channel>(settings.defaultChannel);
   const [query, setQuery] = useState("");
 
   const list = useMemo(() => {
@@ -109,7 +112,7 @@ export default function Home() {
           className="card p-5 shadow-sm"
           onSubmit={(e) => {
             e.preventDefault();
-            startConsultation(patient, patientLang, reason.trim());
+            startConsultation(patient, patientLang, reason.trim(), channel);
           }}
         >
           <h1 className="font-serif text-2xl font-semibold">
@@ -119,6 +122,43 @@ export default function Home() {
             The patient's name and ID stay on this device. The AI only ever sees
             the conversation.
           </p>
+
+          <span className="label">How are you consulting?</span>
+          <div
+            className="mb-5 grid grid-cols-2 gap-2"
+            role="radiogroup"
+            aria-label="How are you consulting"
+          >
+            {(
+              [
+                ["phone", "Phone call", "Cellphone on speaker"],
+                ["video", "Video call", "Teams, Zoom, WhatsApp video…"],
+              ] as const
+            ).map(([value, title, hint]) => (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={channel === value}
+                key={value}
+                onClick={() => setChannel(value)}
+                className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition ${
+                  channel === value
+                    ? "border-brand bg-brand-soft ring-2 ring-brand/20"
+                    : "border-line bg-card hover:border-brand/40"
+                }`}
+              >
+                {value === "phone" ? (
+                  <Smartphone size={18} className="text-brand" />
+                ) : (
+                  <Video size={18} className="text-brand" />
+                )}
+                <span>
+                  <span className="block text-sm font-semibold">{title}</span>
+                  <span className="block text-[11px] text-muted">{hint}</span>
+                </span>
+              </button>
+            ))}
+          </div>
 
           <span className="label">Patient speaks</span>
           <div
@@ -222,6 +262,22 @@ export default function Home() {
                 <option value="male">Male</option>
                 <option value="other">Other</option>
               </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="p-phone">
+                Patient's cellphone
+              </label>
+              <input
+                id="p-phone"
+                className="input"
+                type="tel"
+                inputMode="tel"
+                value={patient.phone ?? ""}
+                onChange={(e) =>
+                  setPatient({ ...patient, phone: e.target.value })
+                }
+                placeholder="For sending translations by WhatsApp or SMS"
+              />
             </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="p-reason">

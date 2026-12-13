@@ -16,6 +16,7 @@ import { lang } from "../lib/languages";
 import type { ClinicalNote, Consultation } from "../lib/types";
 import { download, fullRecord, noteToText, printText } from "../lib/export";
 import { searchIcd10 } from "../lib/icd10";
+import { SendRow } from "./Conversation";
 
 type TextField =
   | "chiefComplaint"
@@ -219,31 +220,33 @@ export default function NotePanel({ c }: { c: Consultation }) {
               3,
             )}
           <div className="no-print flex flex-wrap gap-2">
-            <button
-              className="btn-outline text-xs"
-              disabled={
-                !note.patientInstructionsTranslated &&
-                !note.patientInstructionsEn
-              }
-              onClick={() => {
-                const t =
-                  c.patientLang === "en"
-                    ? note.patientInstructionsEn
-                    : note.patientInstructionsTranslated ||
-                      note.patientInstructionsEn;
-                broadcast({
-                  type: "caption",
-                  speaker: "doctor",
-                  text: t,
-                  original: note.patientInstructionsEn,
-                  lang: c.patientLang,
-                  at: Date.now(),
-                });
-                toast("Sent to the patient screen.");
-              }}
-            >
-              <MonitorUp size={14} /> Show on patient screen
-            </button>
+            {c.channel !== "phone" && (
+              <button
+                className="btn-outline text-xs"
+                disabled={
+                  !note.patientInstructionsTranslated &&
+                  !note.patientInstructionsEn
+                }
+                onClick={() => {
+                  const t =
+                    c.patientLang === "en"
+                      ? note.patientInstructionsEn
+                      : note.patientInstructionsTranslated ||
+                        note.patientInstructionsEn;
+                  broadcast({
+                    type: "caption",
+                    speaker: "doctor",
+                    text: t,
+                    original: note.patientInstructionsEn,
+                    lang: c.patientLang,
+                    at: Date.now(),
+                  });
+                  toast("Sent to the patient screen.");
+                }}
+              >
+                <MonitorUp size={14} /> Show on patient screen
+              </button>
+            )}
             <button
               className="btn-outline text-xs"
               onClick={() =>
@@ -264,6 +267,22 @@ export default function NotePanel({ c }: { c: Consultation }) {
               <Copy size={14} /> Copy for the patient
             </button>
           </div>
+          {c.channel === "phone" &&
+            (note.patientInstructionsTranslated ||
+              note.patientInstructionsEn) && (
+              <div className="no-print">
+                <SendRow
+                  c={c}
+                  light
+                  text={[
+                    note.patientInstructionsTranslated,
+                    note.patientInstructionsEn,
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n")}
+                />
+              </div>
+            )}
         </Group>
       </div>
     </div>
