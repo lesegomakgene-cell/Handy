@@ -58,6 +58,102 @@ function textOf(content: Anthropic.Beta.BetaContentBlock[]): string {
     .join("");
 }
 
+type StreamParams = Parameters<Anthropic["beta"]["messages"]["stream"]>[0];
+
+/**
+ * How much of the request the API accepted last time. A live consultation
+ * can't stop because one optional parameter is rejected, so a 400 steps down:
+ *   0: everything (server-side refusal fallback, effort, structured output, strict tools)
+ *   1: without the fallback beta
+ *   2: a plain request: no effort, prompt caching or strict tools, and JSON
+ *      asked for in the instructions instead of structured output
+ * Once a level works it is used for the rest of the session.
+ */
+let compatLevel = 0;
+export function resetCompatLevel() {
+  compatLevel = 0;
+}
+
+function atLevel(
+  p: StreamParams,
+  level: number,
+  schema?: object,
+): StreamParams {
+  if (level === 0) return p;
+  const {
+    betas: _b,
+    fallbacks: _f,
+    ...rest
+  } = p as StreamParams & {
+    fallbacks?: unknown;
+  };
+  if (level === 1) return rest as StreamParams;
+  const system = (Array.isArray(p.system) ? p.system : [])
+    .map((b) => ("text" in b ? b.text : ""))
+    .join("\n\n");
+  return {
+    model: p.model,
+    max_tokens: p.max_tokens,
+    messages: p.messages,
+    system: schema
+      ? `${system}\n\nReply with only a JSON object, no other text, that matches this JSON schema:\nJSON_SCHEMA: ${JSON.stringify(schema)}`
+      : system,
+    ...(p.tools
+      ? {
+          tools: p.tools.map((t) => {
+            const { strict: _s, ...plain } = t as Anthropic.Beta.BetaTool;
+            return plain;
+          }),
+        }
+      : {}),
+  } as StreamParams;
+}
+
+function shouldStepDown(e: unknown): boolean {
+  return e instanceof Anthropic.BadRequestError;
+}
+
+async function send(
+  s: Settings,
+  params: StreamParams,
+  schema?: object,
+): Promise<Anthropic.Beta.BetaMessage> {
+  const api = client(s);
+  let last: unknown;
+  for (let level = compatLevel; level <= 2; level++) {
+    try {
+      const res = await api.beta.messages
+        .stream(atLevel(params, level, schema))
+        .finalMessage();
+      if (level !== compatLevel) {
+        console.warn(
+          `Claude request accepted at compatibility level ${level} after:`,
+          last,
+        );
+        compatLevel = level;
+      }
+      return res;
+    } catch (e) {
+      last = e;
+      if (!shouldStepDown(e)) throw e;
+    }
+  }
+  throw last;
+}
+
+/** The JSON object in a reply, with or without a ```json fence around it. */
+export function parseJsonReply<T>(text: string): T {
+  const t = text.trim();
+  try {
+    return JSON.parse(t) as T;
+  } catch {
+    const a = t.indexOf("{");
+    const b = t.lastIndexOf("}");
+    if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)) as T;
+    throw new Error("The AI's answer was not in the expected form. Try again.");
+  }
+}
+
 interface StructuredRequest {
   system: string;
   user: string;
@@ -67,28 +163,35 @@ interface StructuredRequest {
 }
 
 async function structured<T>(s: Settings, req: StructuredRequest): Promise<T> {
-  const stream = client(s).beta.messages.stream({
-    model: s.claudeModel,
-    max_tokens: req.maxTokens,
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
-    system: [
-      { type: "text", text: req.system, cache_control: { type: "ephemeral" } },
-    ],
-    output_config: {
-      effort: req.effort,
-      format: { type: "json_schema", schema: req.schema },
+  const res = await send(
+    s,
+    {
+      model: s.claudeModel,
+      max_tokens: req.maxTokens,
+      betas: [FALLBACK_BETA],
+      fallbacks: "default",
+      system: [
+        {
+          type: "text",
+          text: req.system,
+          cache_control: { type: "ephemeral" },
+        },
+      ],
+      output_config: {
+        effort: req.effort,
+        format: { type: "json_schema", schema: req.schema },
+      },
+      messages: [{ role: "user", content: req.user }],
     },
-    messages: [{ role: "user", content: req.user }],
-  });
-  const res = await stream.finalMessage();
+    req.schema,
+  );
   if (res.stop_reason === "refusal")
     throw new Error(
       "The AI declined this request. Please write this part by hand.",
     );
   if (res.stop_reason === "max_tokens")
     throw new Error("The AI's answer was cut off. Try again.");
-  return JSON.parse(textOf(res.content)) as T;
+  return parseJsonReply<T>(textOf(res.content));
 }
 
 // ---------------------------------------------------------------- interpreting
@@ -437,7 +540,7 @@ export async function agentTurn(
   effects: AgentEffects,
   translate: (text: string) => Promise<TranslationResult>,
 ): Promise<string> {
-  const api = client(s);
+  client(s); // fails early without a key
   const history: Anthropic.Beta.BetaMessageParam[] = c.agentChat
     .slice(-12)
     .map((m) => ({ role: m.role, content: m.text }));
@@ -449,24 +552,22 @@ export async function agentTurn(
   ];
 
   for (let step = 0; step < 10; step++) {
-    const res = await api.beta.messages
-      .stream({
-        model: s.claudeModel,
-        max_tokens: 32000,
-        betas: [FALLBACK_BETA],
-        fallbacks: "default",
-        system: [
-          {
-            type: "text",
-            text: agentSystem(s),
-            cache_control: { type: "ephemeral" },
-          },
-        ],
-        output_config: { effort: "medium" },
-        tools: AGENT_TOOLS,
-        messages,
-      })
-      .finalMessage();
+    const res = await send(s, {
+      model: s.claudeModel,
+      max_tokens: 32000,
+      betas: [FALLBACK_BETA],
+      fallbacks: "default",
+      system: [
+        {
+          type: "text",
+          text: agentSystem(s),
+          cache_control: { type: "ephemeral" },
+        },
+      ],
+      output_config: { effort: "medium" },
+      tools: AGENT_TOOLS,
+      messages,
+    });
 
     if (res.stop_reason === "refusal")
       return "I can't help with that request. Please handle it by hand.";

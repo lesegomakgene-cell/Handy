@@ -41,6 +41,15 @@ export async function googleTranslate(
   return out;
 }
 
+/** Language codes Google accepted, remembered for the session. */
+const acceptedSttCode = new Map<LangCode, { code: string; alt: boolean }>();
+
+/** The codes to try for a language: the configured one first, then common alternatives. */
+export function sttCandidates(configured: string, code: LangCode): string[] {
+  const iso = code;
+  return [...new Set([configured, `${iso}-ZA`, `${iso}-Latn-ZA`, iso])];
+}
+
 export async function googleTranscribe(
   s: Settings,
   audio: Blob,
@@ -51,41 +60,66 @@ export async function googleTranscribe(
       "Add a Google Cloud API key in Settings to use Google speech recognition.",
     );
   const content = toB64(await audio.arrayBuffer());
-  const primary = engineCode(code, "googleStt", s.langOverrides)!;
-  const res = await fetch(
-    `https://speech.googleapis.com/v1/speech:recognize?key=${encodeURIComponent(s.googleApiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        config: {
-          encoding: "WEBM_OPUS",
-          sampleRateHertz: 48000,
-          languageCode: primary,
-          // South Africans switch between languages mid-sentence: let English through too.
-          alternativeLanguageCodes:
-            code === "en"
-              ? []
-              : [engineCode("en", "googleStt", s.langOverrides)],
-          enableAutomaticPunctuation: true,
-        },
-        audio: { content },
-      }),
-    },
-  );
-  const json = await res.json();
-  if (!res.ok) {
-    const msg: string = json?.error?.message ?? res.statusText;
-    throw new Error(
-      `Google speech (${lang(code).name}, code "${primary}"): ${msg}`,
+  const configured = engineCode(code, "googleStt", s.langOverrides)!;
+  const english = engineCode("en", "googleStt", s.langOverrides)!;
+  const known = acceptedSttCode.get(code);
+  // Tries in order: the code that worked before, the configured code with
+  // English allowed too (people switch languages mid-sentence), then each
+  // code alone and its alternatives, so one rejected option doesn't stop a call.
+  const attempts: { code: string; alt: boolean }[] = known
+    ? [known]
+    : sttCandidates(configured, code).flatMap((c, i) =>
+        code === "en"
+          ? [{ code: c, alt: false }]
+          : i === 0
+            ? [
+                { code: c, alt: true },
+                { code: c, alt: false },
+              ]
+            : [{ code: c, alt: false }],
+      );
+  let lastMsg = "";
+  for (const at of attempts) {
+    const res = await fetch(
+      `https://speech.googleapis.com/v1/speech:recognize?key=${encodeURIComponent(s.googleApiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          config: {
+            encoding: "WEBM_OPUS",
+            sampleRateHertz: 48000,
+            languageCode: at.code,
+            ...(at.alt ? { alternativeLanguageCodes: [english] } : {}),
+            enableAutomaticPunctuation: true,
+          },
+          audio: { content },
+        }),
+      },
     );
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) {
+      acceptedSttCode.set(code, at);
+      const results: { alternatives?: { transcript?: string }[] }[] =
+        json?.results ?? [];
+      return results
+        .map((r) => r.alternatives?.[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+    }
+    lastMsg = json?.error?.message ?? res.statusText;
+    // Only a rejected language or option is worth another try; a bad key,
+    // quota or network problem is the same for every code.
+    const retryable =
+      res.status === 400 &&
+      !/API key|API_KEY/i.test(lastMsg) &&
+      /language|alternative|not supported|invalid/i.test(lastMsg);
+    if (!retryable || known) break;
   }
-  const results: { alternatives?: { transcript?: string }[] }[] =
-    json?.results ?? [];
-  return results
-    .map((r) => r.alternatives?.[0]?.transcript ?? "")
-    .join(" ")
-    .trim();
+  if (known) acceptedSttCode.delete(code);
+  throw new Error(
+    `Google speech (${lang(code).name}, code "${configured}"): ${lastMsg}`,
+  );
 }
 
 export async function openAiCompatibleTranscribe(

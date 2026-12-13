@@ -105,7 +105,15 @@ export interface ClaudeLog {
   requests: Record<string, unknown>[];
 }
 
-export async function mockClaude(page: Page): Promise<ClaudeLog> {
+export interface MockOptions {
+  /** Answer 400 invalid_request_error when this returns a message, as the API does for a parameter it rejects. */
+  reject?: (body: Record<string, any>) => string | null;
+}
+
+export async function mockClaude(
+  page: Page,
+  opts: MockOptions = {},
+): Promise<ClaudeLog> {
   const log: ClaudeLog = { requests: [] };
   await page.route("https://api.anthropic.com/**", async (route: Route) => {
     if (route.request().method() === "OPTIONS") {
@@ -121,7 +129,30 @@ export async function mockClaude(page: Page): Promise<ClaudeLog> {
     }
     const body = route.request().postDataJSON() as Record<string, any>;
     log.requests.push(body);
-    const props = body.output_config?.format?.schema?.properties ?? {};
+    const rejected = opts.reject?.(body);
+    if (rejected) {
+      await route.fulfill({
+        status: 400,
+        headers: {
+          "access-control-allow-origin": "*",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          type: "error",
+          error: { type: "invalid_request_error", message: rejected },
+        }),
+      });
+      return;
+    }
+    // Structured output, or (plain requests) the schema given in the instructions.
+    const systemText =
+      typeof body.system === "string"
+        ? body.system
+        : JSON.stringify(body.system ?? "");
+    const inPrompt = systemText.match(/JSON_SCHEMA: (\{.*\})\s*$/s)?.[1];
+    const props =
+      body.output_config?.format?.schema?.properties ??
+      (inPrompt ? JSON.parse(inPrompt).properties : {});
     const user = JSON.stringify(body.messages);
     let payload: string;
     if (props.translation) {
