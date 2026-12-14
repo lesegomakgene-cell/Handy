@@ -569,7 +569,7 @@ export default function CheckPage() {
         {!settings.azureSpeechKey && (
           <p className="mb-3 text-xs text-muted">
             Add a Microsoft Speech key in Settings (Speech) for isiZulu,
-            isiXhosa, siSwati and isiNdebele voices.
+            isiXhosa, siSwati, isiNdebele and Sesotho voices.
           </p>
         )}
         <table className="w-full text-sm" data-testid="lang-table">

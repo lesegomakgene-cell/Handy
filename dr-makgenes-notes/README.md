@@ -45,7 +45,7 @@ Most consultations are ordinary cellphone calls, so **Phone call** is the defaul
 
 Listening: Chrome's own recognition handles English, Afrikaans and isiZulu. isiXhosa, Sesotho, Setswana, Sepedi and the others are sent to Google speech-to-text when a Google key is set (Settings → Speech lists them; untick one to use the browser). If Chrome refuses a language mid-call, the app switches it to Google by itself. Google's support for each language and model varies: test each one under **Check**.
 
-Voices: laptops have few South African voices, so the app uses Microsoft Azure AI Speech: isiZulu, Afrikaans and South African English voices, with isiXhosa, siSwati and isiNdebele read by the isiZulu voice (free for about 500,000 characters a month; add the key under Settings → Speech). Sesotho, Setswana, Sepedi, Xitsonga and Tshivenda have no voice from Microsoft or Google: use WhatsApp or SMS for those, or connect Botlhale AI (optional, if they grant access), which adds Setswana, Sepedi and Tshivenda. The Check page lists the voice for each language and plays it.
+Voices: laptops have few South African voices, so the app uses Microsoft Azure AI Speech: isiZulu, Afrikaans and South African English voices, with isiXhosa, siSwati, isiNdebele and Sesotho read by the isiZulu voice (Sesotho sounds accented; free for about 500,000 characters a month; add the key under Settings → Speech). Setswana, Sepedi, Xitsonga and Tshivenda have no voice from Microsoft or Google: use WhatsApp or SMS for those, or connect Botlhale AI (optional, if they grant access), which adds Setswana, Sepedi and Tshivenda (and reads Sesotho with its Sepedi voice). The Check page lists the voice for each language and plays it.
 
 ## Speech engines
 

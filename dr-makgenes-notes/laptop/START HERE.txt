@@ -53,7 +53,8 @@ bank card for the AI account (pay as you go).
        to hear each one. For the South African voices, first add a
        Microsoft Speech key in Settings > Speech (the steps are on that
        page). isiZulu, Afrikaans and English have their own voice;
-       isiXhosa, siSwati and isiNdebele use the isiZulu voice. For Sesotho,
+       isiXhosa, siSwati, isiNdebele and Sesotho use the isiZulu voice
+       (Sesotho will sound accented: check it with a Sesotho speaker). For
        Setswana, Sepedi, Xitsonga and Tshivenda, use the WhatsApp / SMS
        buttons.
    - Do one practice consultation with a family member on a phone call.

@@ -84,16 +84,16 @@ describe("Microsoft voices", () => {
     expect(calls.filter((c) => c.url.endsWith("/voices/list"))).toHaveLength(1);
   });
 
-  it("reads isiXhosa, siSwati and isiNdebele with the isiZulu voice", async () => {
+  it("reads isiXhosa, siSwati, isiNdebele and Sesotho with the isiZulu voice", async () => {
     const { tts, calls } = await load();
-    for (const code of ["xh", "ss", "nr"] as const)
+    for (const code of ["xh", "ss", "nr", "st"] as const)
       expect(await tts.speakTranslation("Molo", code, S)).toEqual({
         engine: "azure",
         voiceLang: "zu",
       });
     expect(
       calls.filter((c) => c.body?.includes("zu-ZA-ThandoNeural")),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
 
   it("uses the South African English and Afrikaans voices", async () => {

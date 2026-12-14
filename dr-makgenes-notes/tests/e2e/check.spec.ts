@@ -291,6 +291,7 @@ test("reads the doctor's words with Microsoft's South African voices", async ({
   await expect(row("isiZulu")).toContainText("Microsoft: play");
   await expect(row("isiXhosa")).toContainText("Microsoft (isiZulu voice)");
   await expect(row("isiNdebele")).toContainText("Microsoft (isiZulu voice)");
+  await expect(row("Sesotho")).toContainText("Microsoft (isiZulu voice)");
   await expect(row("Afrikaans")).toContainText("Microsoft: play");
   await expect(row("Setswana")).toContainText("No: use WhatsApp/SMS");
   await page.getByTestId("play-xh").click();

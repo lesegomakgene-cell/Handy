@@ -801,8 +801,8 @@ function AzureVoices() {
       </p>
       <p className="mb-2 text-xs text-muted">
         Reads your words to the patient in isiZulu, Afrikaans and English.
-        isiXhosa, siSwati and isiNdebele are read with the isiZulu voice. Free
-        for about 500,000 characters a month.
+        isiXhosa, siSwati, isiNdebele and Sesotho are read with the isiZulu
+        voice. Free for about 500,000 characters a month.
       </p>
       <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-xs text-muted">
         <li>

@@ -234,13 +234,14 @@ export interface Spoken {
  * Where a language has no voice of its own, the closest that reads it
  * understandably. isiXhosa, siSwati and isiNdebele are Nguni languages written
  * much like isiZulu (clicks included); Sesotho is a Sotho-Tswana language like
- * Sepedi and Setswana.
+ * Sepedi and Setswana, and falls back to the isiZulu voice when neither of
+ * those is available (no service has a Sesotho voice).
  */
 export const RELATED_VOICE: Partial<Record<LangCode, LangCode[]>> = {
   xh: ["zu"],
   ss: ["zu"],
   nr: ["zu"],
-  st: ["nso", "tn"],
+  st: ["nso", "tn", "zu"],
 };
 
 /** Botlhale codes that turned out not to have a voice, so they aren't retried. */
@@ -336,7 +337,7 @@ export async function speakTranslation(
 
   if (!hasAzure(s))
     problems.push(
-      "Adding a Microsoft Speech key in Settings gives isiZulu, isiXhosa, siSwati and isiNdebele voices.",
+      "Adding a Microsoft Speech key in Settings gives isiZulu, isiXhosa, siSwati, isiNdebele and Sesotho voices.",
     );
   throw new Error(
     `No ${name} voice could read this. ${[...new Set(problems)].join(" ")}`.trim(),
