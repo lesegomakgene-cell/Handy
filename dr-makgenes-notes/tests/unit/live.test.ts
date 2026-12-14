@@ -1,6 +1,6 @@
 /**
  * Real calls to the live Anthropic and Google APIs, with the keys in
- * ANTHROPIC_API_KEY and GOOGLE_API_KEY. Skipped without them (and so in CI).
+ * DMN_ANTHROPIC_KEY (or ANTHROPIC_API_KEY) and GOOGLE_API_KEY. Skipped without them (and so in CI).
  * Costs a few cents. Run: bun run test:live
  */
 import { execFileSync } from "node:child_process";
@@ -17,7 +17,9 @@ import {
   type Consultation,
 } from "../../src/lib/types";
 
-const anthropicKey = process.env.ANTHROPIC_API_KEY ?? "";
+// ANTHROPIC_API_KEY may be withheld from cloud sessions; DMN_ANTHROPIC_KEY is read too.
+const anthropicKey =
+  process.env.DMN_ANTHROPIC_KEY || process.env.ANTHROPIC_API_KEY || "";
 const googleKey = process.env.GOOGLE_API_KEY ?? "";
 const settings = {
   ...DEFAULT_SETTINGS,
