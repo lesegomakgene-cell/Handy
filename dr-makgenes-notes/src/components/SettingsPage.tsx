@@ -11,6 +11,7 @@ import {
   botlhaleCreateUser,
   botlhaleLogin,
 } from "../lib/botlhale";
+import { azureVoices, pickAzureVoice } from "../lib/azure";
 
 const MODELS = [
   {
@@ -408,6 +409,7 @@ export default function SettingsPage() {
             />
             Read my translated words aloud in the patient&apos;s language
           </label>
+          <AzureVoices />
           <BotlhaleConnect />
           <button
             className="self-start text-xs text-brand underline"
@@ -649,7 +651,7 @@ function BotlhaleConnect() {
   return (
     <div className="rounded-xl border border-line p-3" data-testid="botlhale">
       <p className="text-sm font-semibold">
-        South African voices (Botlhale AI){" "}
+        Optional: Botlhale AI voices{" "}
         {connected && (
           <span className="ml-1 text-xs font-normal text-brand">
             connected{settings.botlhaleEmail && ` as ${settings.botlhaleEmail}`}
@@ -657,10 +659,9 @@ function BotlhaleConnect() {
         )}
       </p>
       <p className="mb-2 text-xs text-muted">
-        Reads your words aloud in isiZulu, isiXhosa, Setswana, Sepedi,
-        Tshivenda, Afrikaans and English. siSwati and isiNdebele are read with
-        the isiZulu voice, and Sesotho with the Sepedi voice. Botlhale has no
-        Xitsonga voice yet: for Xitsonga, send your words by WhatsApp or SMS.
+        Only if Botlhale gives you access: adds Setswana, Sepedi and Tshivenda
+        voices, and their own isiXhosa voice. Sesotho is then read with the
+        Sepedi voice.
       </p>
       {connected ? (
         <div className="flex flex-wrap gap-2">
@@ -750,6 +751,126 @@ function BotlhaleConnect() {
         <p
           className={`mt-2 text-xs ${msg.ok ? "text-brand" : "text-danger"}`}
           data-testid="botlhale-msg"
+        >
+          {msg.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const AZURE_REGIONS = [
+  "southafricanorth",
+  "westeurope",
+  "northeurope",
+  "uksouth",
+  "eastus",
+  "westus2",
+];
+
+/** Microsoft Azure AI Speech: key, region and preferred voice. */
+function AzureVoices() {
+  const { settings, saveSettings } = useStore();
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const test = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const voices = await azureVoices(
+        settings.azureSpeechKey,
+        settings.azureSpeechRegion,
+      );
+      const have = LANGUAGES.filter((l) => pickAzureVoice(voices, l.code)).map(
+        (l) => l.name,
+      );
+      setMsg({
+        ok: true,
+        text: `Working. Microsoft voices for: ${have.join(", ")}. Open Check to hear each language.`,
+      });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rounded-xl border border-line p-3" data-testid="azure">
+      <p className="text-sm font-semibold">
+        South African voices (Microsoft Azure)
+      </p>
+      <p className="mb-2 text-xs text-muted">
+        Reads your words to the patient in isiZulu, Afrikaans and English.
+        isiXhosa, siSwati and isiNdebele are read with the isiZulu voice. Free
+        for about 500,000 characters a month.
+      </p>
+      <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-xs text-muted">
+        <li>
+          At portal.azure.com, sign in (or create a free account), then{" "}
+          <b>Create a resource → Speech</b>. Pick region{" "}
+          <b>South Africa North</b> and the free pricing tier (F0).
+        </li>
+        <li>
+          Open the new Speech resource → <b>Keys and Endpoint</b>. Copy{" "}
+          <b>KEY 1</b> into the box below.
+        </li>
+      </ol>
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+        <input
+          className="input font-mono"
+          type="password"
+          autoComplete="off"
+          placeholder="Speech key (KEY 1)"
+          aria-label="Microsoft Speech key"
+          value={settings.azureSpeechKey}
+          onChange={(e) =>
+            void saveSettings({ azureSpeechKey: e.target.value.trim() })
+          }
+        />
+        <input
+          className="input w-auto"
+          list="azure-regions"
+          aria-label="Microsoft Speech region"
+          title="The Location / Region shown on the key's page, without spaces"
+          value={settings.azureSpeechRegion}
+          onChange={(e) =>
+            void saveSettings({
+              azureSpeechRegion: e.target.value
+                .replace(/\s+/g, "")
+                .toLowerCase(),
+            })
+          }
+        />
+        <datalist id="azure-regions">
+          {AZURE_REGIONS.map((r) => (
+            <option key={r} value={r} />
+          ))}
+        </datalist>
+        <select
+          className="input w-auto"
+          aria-label="Voice"
+          value={settings.voiceGender}
+          onChange={(e) =>
+            void saveSettings({
+              voiceGender: e.target.value as "female" | "male",
+            })
+          }
+        >
+          <option value="female">Female voice</option>
+          <option value="male">Male voice</option>
+        </select>
+      </div>
+      <button
+        className="btn-ghost mt-2 text-xs"
+        disabled={!settings.azureSpeechKey || busy}
+        onClick={() => void test()}
+      >
+        {busy ? "Checking…" : "Check key"}
+      </button>
+      {msg && (
+        <p
+          className={`mt-1 text-xs ${msg.ok ? "text-brand" : "text-danger"}`}
+          data-testid="azure-msg"
         >
           {msg.text}
         </p>

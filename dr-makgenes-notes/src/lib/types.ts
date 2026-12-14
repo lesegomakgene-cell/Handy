@@ -137,6 +137,11 @@ export interface Settings {
   anthropicApiKey: string;
   claudeModel: string;
   googleApiKey: string;
+  /** Microsoft Azure AI Speech, for South African voices. */
+  azureSpeechKey: string;
+  azureSpeechRegion: string;
+  /** Preferred voice for reading to the patient. */
+  voiceGender: "female" | "male";
   /** Botlhale AI connection (South African voices): its long-lived refresh token. */
   botlhaleRefreshToken: string;
   botlhaleEmail: string;
@@ -173,6 +178,9 @@ export const DEFAULT_SETTINGS: Settings = {
   anthropicApiKey: "",
   claudeModel: "claude-opus-5-5",
   googleApiKey: "",
+  azureSpeechKey: "",
+  azureSpeechRegion: "southafricanorth",
+  voiceGender: "female",
   botlhaleRefreshToken: "",
   botlhaleEmail: "",
   sttEngine: "webspeech",

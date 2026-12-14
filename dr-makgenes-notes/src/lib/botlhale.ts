@@ -32,17 +32,6 @@ export const BOTLHALE_MAYBE: Partial<Record<LangCode, string>> = {
   nr: "nr-ZA",
 };
 
-/**
- * Where a language has no voice of its own, the closest one that reads it
- * understandably: siSwati and isiNdebele are Nguni languages written much like
- * isiZulu; Sesotho is a Sotho-Tswana language like Sepedi and Setswana.
- */
-export const RELATED_VOICE: Partial<Record<LangCode, LangCode>> = {
-  ss: "zu",
-  nr: "zu",
-  st: "nso",
-};
-
 async function readJson(res: Response): Promise<Record<string, unknown>> {
   const text = await res.text();
   try {

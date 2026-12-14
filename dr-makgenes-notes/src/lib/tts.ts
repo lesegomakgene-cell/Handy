@@ -2,19 +2,24 @@
  * Reading the doctor's translated words aloud in the patient's language.
  *
  * Voices, in order: the device's own (works offline, but Macs and most
- * laptops have none for the Nguni and Sotho languages); Botlhale AI's South
- * African voices; Google Cloud Text-to-Speech (Afrikaans and English among
- * South Africa's languages); and, last, Botlhale's voice for a closely related
- * language.
+ * laptops have none for the Nguni and Sotho languages); Microsoft Azure
+ * (isiZulu, Afrikaans, English); Botlhale AI (optional, once it grants access:
+ * Setswana, Sepedi, Tshivenda and more); Google (Afrikaans, English); and,
+ * last, a closely related language's voice.
  */
 import type { LangCode, LangCodeOverrides } from "./languages";
 import { engineCode, lang } from "./languages";
 import {
   BOTLHALE_MAYBE,
   BOTLHALE_VOICES,
-  RELATED_VOICE,
   botlhaleSynthesize,
 } from "./botlhale";
+import {
+  azureSynthesize,
+  azureVoices,
+  pickAzureVoice,
+  type AzureVoice,
+} from "./azure";
 
 function voicesFor(
   code: LangCode,
@@ -210,24 +215,45 @@ export async function googleSpeak(
 
 export interface VoiceSettings {
   googleApiKey: string;
+  azureSpeechKey?: string;
+  azureSpeechRegion?: string;
+  voiceGender?: "female" | "male";
   botlhaleRefreshToken?: string;
   langOverrides?: LangCodeOverrides;
 }
 
+export type VoiceEngine = "device" | "azure" | "botlhale" | "google";
+
 export interface Spoken {
-  engine: "device" | "botlhale" | "google";
+  engine: VoiceEngine;
   /** The language whose voice read it: differs where a related voice stood in. */
   voiceLang: LangCode;
 }
 
+/**
+ * Where a language has no voice of its own, the closest that reads it
+ * understandably. isiXhosa, siSwati and isiNdebele are Nguni languages written
+ * much like isiZulu (clicks included); Sesotho is a Sotho-Tswana language like
+ * Sepedi and Setswana.
+ */
+export const RELATED_VOICE: Partial<Record<LangCode, LangCode[]>> = {
+  xh: ["zu"],
+  ss: ["zu"],
+  nr: ["zu"],
+  st: ["nso", "tn"],
+};
+
 /** Botlhale codes that turned out not to have a voice, so they aren't retried. */
 const botlhaleMissing = new Set<string>();
 
+const hasAzure = (s: VoiceSettings) =>
+  !!(s.azureSpeechKey && s.azureSpeechRegion);
+
 /**
  * Reads text aloud in the patient's language with the best voice there is:
- * the laptop's own, then Botlhale's South African voices, then Google's, then
- * Botlhale's voice for a closely related language. Throws a readable error,
- * naming everything tried, when none can.
+ * the laptop's own; then a voice for the language itself from Microsoft,
+ * Botlhale or Google; then a closely related language's voice. Throws a
+ * readable error, naming what was tried, when none can.
  */
 export async function speakTranslation(
   text: string,
@@ -242,69 +268,107 @@ export async function speakTranslation(
     throw new Error(
       `This laptop has no ${name} voice, and the online voices need the internet.`,
     );
-  if (!s.botlhaleRefreshToken && !s.googleApiKey)
+  if (!hasAzure(s) && !s.botlhaleRefreshToken && !s.googleApiKey)
     throw new Error(
-      `This laptop has no ${name} voice. Connect Botlhale in Settings for South African voices.`,
+      `This laptop has no ${name} voice. Add a Microsoft Speech key in Settings for South African voices.`,
     );
 
   const problems: string[] = [];
-  const tryBotlhale = async (voiceLang: LangCode, bCode: string) => {
-    if (!s.botlhaleRefreshToken || botlhaleMissing.has(bCode)) return false;
+  const attempt = async (f: () => Promise<boolean>) => {
     try {
-      await playAudio(
-        await botlhaleSynthesize(s.botlhaleRefreshToken, text, bCode),
-      );
-      return true;
+      return await f();
     } catch (e) {
-      const msg = (e as Error).message;
-      // An unsupported language comes back as a request error; remember it.
-      if (!BOTLHALE_VOICES[voiceLang] && !/connect|internet|fetch/i.test(msg))
-        botlhaleMissing.add(bCode);
-      problems.push(msg);
+      problems.push((e as Error).message);
       return false;
     }
   };
 
-  const own = BOTLHALE_VOICES[code] ?? BOTLHALE_MAYBE[code];
-  if (own && (await tryBotlhale(code, own)))
-    return { engine: "botlhale", voiceLang: code };
+  const tryAzure = (voiceLang: LangCode) =>
+    attempt(async () => {
+      if (!hasAzure(s)) return false;
+      const key = s.azureSpeechKey!;
+      const region = s.azureSpeechRegion!;
+      const voice = pickAzureVoice(
+        await azureVoices(key, region),
+        voiceLang,
+        s.voiceGender,
+      );
+      if (!voice) return false;
+      await playAudio(await azureSynthesize(key, region, voice, text));
+      return true;
+    });
 
-  if (s.googleApiKey) {
-    try {
+  const tryBotlhale = (voiceLang: LangCode) =>
+    attempt(async () => {
+      const bCode = BOTLHALE_VOICES[voiceLang] ?? BOTLHALE_MAYBE[voiceLang];
+      if (!s.botlhaleRefreshToken || !bCode || botlhaleMissing.has(bCode))
+        return false;
+      try {
+        await playAudio(
+          await botlhaleSynthesize(s.botlhaleRefreshToken, text, bCode),
+        );
+        return true;
+      } catch (e) {
+        // An unlisted language comes back as a request error; remember it.
+        const msg = (e as Error).message;
+        if (!BOTLHALE_VOICES[voiceLang] && !/connect|internet|fetch/i.test(msg))
+          botlhaleMissing.add(bCode);
+        throw e;
+      }
+    });
+
+  const tryGoogle = () =>
+    attempt(async () => {
+      if (!s.googleApiKey) return false;
+      const list = await googleVoices(s.googleApiKey);
+      if (!pickGoogleVoice(list, code, s.langOverrides)) return false;
       await googleSpeak(s.googleApiKey, text, code, s.langOverrides);
-      return { engine: "google", voiceLang: code };
-    } catch (e) {
-      problems.push((e as Error).message);
-    }
+      return true;
+    });
+
+  if (await tryAzure(code)) return { engine: "azure", voiceLang: code };
+  if (await tryBotlhale(code)) return { engine: "botlhale", voiceLang: code };
+  if (await tryGoogle()) return { engine: "google", voiceLang: code };
+  for (const rel of RELATED_VOICE[code] ?? []) {
+    if (await tryAzure(rel)) return { engine: "azure", voiceLang: rel };
+    if (await tryBotlhale(rel)) return { engine: "botlhale", voiceLang: rel };
   }
 
-  const related = RELATED_VOICE[code];
-  const relatedCode = related && BOTLHALE_VOICES[related];
-  if (related && relatedCode && (await tryBotlhale(related, relatedCode)))
-    return { engine: "botlhale", voiceLang: related };
-
-  if (!s.botlhaleRefreshToken)
-    problems.push("Connect Botlhale in Settings for South African voices.");
+  if (!hasAzure(s))
+    problems.push(
+      "Adding a Microsoft Speech key in Settings gives isiZulu, isiXhosa, siSwati and isiNdebele voices.",
+    );
   throw new Error(
-    `No ${name} voice could read this. ${[...new Set(problems)].join(" ")}`,
+    `No ${name} voice could read this. ${[...new Set(problems)].join(" ")}`.trim(),
   );
+}
+
+/** Voice lists already fetched, for showing the plan without speaking. */
+export interface KnownVoices {
+  google: GoogleVoice[] | null;
+  azure: AzureVoice[] | null;
 }
 
 /** What will read each language aloud, as far as can be known without speaking. */
 export function voicePlan(
   code: LangCode,
   s: VoiceSettings,
-  googleList: GoogleVoice[] | null,
-): { engine: Spoken["engine"]; voiceLang: LangCode; unsure?: boolean } | null {
+  known: KnownVoices,
+): { engine: VoiceEngine; voiceLang: LangCode; unsure?: boolean } | null {
+  const azure = (c: LangCode) =>
+    !!known.azure && !!pickAzureVoice(known.azure, c, s.voiceGender);
+  const botlhale = (c: LangCode) =>
+    !!s.botlhaleRefreshToken && !!BOTLHALE_VOICES[c];
   if (canSpeak(code, s.langOverrides))
     return { engine: "device", voiceLang: code };
-  if (s.botlhaleRefreshToken && BOTLHALE_VOICES[code])
-    return { engine: "botlhale", voiceLang: code };
-  if (googleList && pickGoogleVoice(googleList, code, s.langOverrides))
+  if (azure(code)) return { engine: "azure", voiceLang: code };
+  if (botlhale(code)) return { engine: "botlhale", voiceLang: code };
+  if (known.google && pickGoogleVoice(known.google, code, s.langOverrides))
     return { engine: "google", voiceLang: code };
-  const related = RELATED_VOICE[code];
-  if (s.botlhaleRefreshToken && related)
-    return { engine: "botlhale", voiceLang: related, unsure: true };
+  for (const rel of RELATED_VOICE[code] ?? []) {
+    if (azure(rel)) return { engine: "azure", voiceLang: rel };
+    if (botlhale(rel)) return { engine: "botlhale", voiceLang: rel };
+  }
   if (s.botlhaleRefreshToken && BOTLHALE_MAYBE[code])
     return { engine: "botlhale", voiceLang: code, unsure: true };
   return null;

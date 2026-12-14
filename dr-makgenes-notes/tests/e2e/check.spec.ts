@@ -224,5 +224,97 @@ test("connects Botlhale and reads every South African language it can", async ({
   await expect(page.getByText(/voice/i)).toHaveCount(0);
 });
 
+test("reads the doctor's words with Microsoft's South African voices", async ({
+  page,
+}) => {
+  await mockClaude(page);
+  const ssml: string[] = [];
+  await page.route(
+    "https://southafricanorth.tts.speech.microsoft.com/**",
+    (r) => {
+      const url = r.request().url();
+      if (r.request().headers()["ocp-apim-subscription-key"] !== "az-key")
+        return r.fulfill({ status: 401, body: "Unauthorized" });
+      if (url.endsWith("/voices/list"))
+        return r.fulfill({
+          json: [
+            {
+              ShortName: "zu-ZA-ThandoNeural",
+              Locale: "zu-ZA",
+              Gender: "Female",
+            },
+            {
+              ShortName: "zu-ZA-ThembaNeural",
+              Locale: "zu-ZA",
+              Gender: "Male",
+            },
+            {
+              ShortName: "af-ZA-AdriNeural",
+              Locale: "af-ZA",
+              Gender: "Female",
+            },
+            {
+              ShortName: "en-ZA-LeahNeural",
+              Locale: "en-ZA",
+              Gender: "Female",
+            },
+          ],
+        });
+      ssml.push(r.request().postData() ?? "");
+      return r.fulfill({
+        contentType: "audio/mpeg",
+        body: Buffer.from(SILENT_WAV, "base64"),
+      });
+    },
+  );
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByTestId("anthropic-key").fill("sk-ant-test");
+  const box = page.getByTestId("azure");
+  await box.getByLabel("Microsoft Speech key").fill("wrong");
+  await box.getByRole("button", { name: "Check key" }).click();
+  await expect(box.getByTestId("azure-msg")).toContainText(
+    "Microsoft rejected the Speech key",
+  );
+  await box.getByLabel("Microsoft Speech key").fill("az-key");
+  await box.getByRole("button", { name: "Check key" }).click();
+  await expect(box.getByTestId("azure-msg")).toContainText(
+    "Microsoft voices for: English, Afrikaans, isiZulu",
+  );
+
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const row = (name: string) =>
+    page
+      .getByTestId("lang-table")
+      .getByRole("row", { name: new RegExp(`^${name} `) });
+  await expect(row("isiZulu")).toContainText("Microsoft: play");
+  await expect(row("isiXhosa")).toContainText("Microsoft (isiZulu voice)");
+  await expect(row("isiNdebele")).toContainText("Microsoft (isiZulu voice)");
+  await expect(row("Afrikaans")).toContainText("Microsoft: play");
+  await expect(row("Setswana")).toContainText("No: use WhatsApp/SMS");
+  await page.getByTestId("play-xh").click();
+  await expect.poll(() => ssml.length).toBe(1);
+  expect(ssml[0]).toContain('<voice name="zu-ZA-ThandoNeural">');
+  await page.screenshot({
+    path: "test-results/check-microsoft.png",
+    fullPage: true,
+  });
+
+  await page
+    .getByRole("button", { name: "Consultations", exact: true })
+    .click();
+  await page.getByRole("radio", { name: /^Phone call/ }).click();
+  await page.getByRole("radio", { name: /isiZulu/ }).click();
+  await page.getByLabel("Patient name").fill("Thandi Nkosi");
+  await page.getByTestId("start-consult").click();
+  await page.getByRole("radio", { name: "Me", exact: true }).click();
+  await page.getByTestId("typed-input").fill("Do you have chest pain?");
+  await page.getByTestId("typed-input").press("Enter");
+  await expect.poll(() => ssml.length).toBe(2);
+  expect(ssml[1]).toContain("Ingabe unobuhlungu esifubeni?");
+  await expect(page.getByText(/voice/i)).toHaveCount(0);
+});
+
 const SILENT_WAV =
   "UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";

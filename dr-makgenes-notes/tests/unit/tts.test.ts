@@ -146,11 +146,11 @@ describe("Google voices", () => {
     await expect(
       tts.speakTranslation("Molo", "xh", { googleApiKey: "k" }),
     ).rejects.toThrow(
-      /No isiXhosa voice.*Google has no isiXhosa voice.*Connect Botlhale/,
+      /No isiXhosa voice could read this.*Microsoft Speech key/,
     );
     await expect(
       tts.speakTranslation("Molo", "xh", { googleApiKey: "" }),
-    ).rejects.toThrow(/Connect Botlhale in Settings/);
+    ).rejects.toThrow(/Add a Microsoft Speech key/);
 
     const off = await loadNoDeviceVoice(() => ({
       ok: false,

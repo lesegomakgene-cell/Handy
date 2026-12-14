@@ -12,6 +12,11 @@ import { agentTurn, claudeNote, claudeTranslate } from "../../src/lib/ai";
 import { googleTranscribe, googleTranslate } from "../../src/lib/cloud";
 import { googleVoices, pickGoogleVoice } from "../../src/lib/tts";
 import {
+  azureSynthesize,
+  azureVoices,
+  pickAzureVoice,
+} from "../../src/lib/azure";
+import {
   BOTLHALE_MAYBE,
   BOTLHALE_VOICES,
   botlhaleSynthesize,
@@ -225,4 +230,27 @@ describe.skipIf(!botlhaleToken)("live Botlhale voices", () => {
         console.warn(`${l.name} (${code}): ${(e as Error).message}`);
       }
     });
+});
+
+const azureKey = process.env.AZURE_SPEECH_KEY ?? "";
+const azureRegion = process.env.AZURE_SPEECH_REGION ?? "southafricanorth";
+
+describe.skipIf(!azureKey)("live Microsoft voices", () => {
+  it(
+    "lists South African voices and speaks isiZulu",
+    { timeout: T },
+    async () => {
+      const voices = await azureVoices(azureKey, azureRegion);
+      console.log(
+        LANGUAGES.map(
+          (l) =>
+            `${l.name}: ${pickAzureVoice(voices, l.code)?.ShortName ?? "no Microsoft voice"}`,
+        ).join("\n"),
+      );
+      const zu = pickAzureVoice(voices, "zu");
+      expect(zu).not.toBeNull();
+      const url = await azureSynthesize(azureKey, azureRegion, zu!, "Sawubona");
+      expect(url).toMatch(/^blob:/);
+    },
+  );
 });

@@ -25,6 +25,7 @@ import {
   type GoogleVoice,
 } from "../lib/tts";
 import { canRecordForLater, micCapture } from "./CaptureBar";
+import { azureVoices, type AzureVoice } from "../lib/azure";
 import { emptyNote, newId, type Consultation } from "../lib/types";
 
 type Status = "idle" | "running" | "ok" | "warn" | "fail";
@@ -68,6 +69,24 @@ export default function CheckPage() {
       live = false;
     };
   }, [settings.googleApiKey, online]);
+
+  // Microsoft's voices.
+  const [aVoices, setAVoices] = useState<AzureVoice[] | null>(null);
+  const [aVoiceError, setAVoiceError] = useState("");
+  useEffect(() => {
+    setAVoices(null);
+    setAVoiceError("");
+    const { azureSpeechKey: key, azureSpeechRegion: region } = settings;
+    if (!key || !region || !online) return;
+    let live = true;
+    azureVoices(key, region).then(
+      (v) => live && setAVoices(v),
+      (e: Error) => live && setAVoiceError(e.message),
+    );
+    return () => {
+      live = false;
+    };
+  }, [settings.azureSpeechKey, settings.azureSpeechRegion, online]);
 
   // Voices load late in Chrome.
   useEffect(() => {
@@ -389,16 +408,20 @@ export default function CheckPage() {
   }
 
   const voiceFor = (code: LangCode) =>
-    voicesReady >= 0 ? voicePlan(code, settings, gVoices) : null;
+    voicesReady >= 0
+      ? voicePlan(code, settings, { google: gVoices, azure: aVoices })
+      : null;
   const voiceLabel = (code: LangCode) => {
     const p = voiceFor(code);
     if (!p) return "";
     const who =
       p.engine === "device"
         ? "This laptop"
-        : p.engine === "botlhale"
-          ? "Botlhale"
-          : "Google";
+        : p.engine === "azure"
+          ? "Microsoft"
+          : p.engine === "botlhale"
+            ? "Botlhale"
+            : "Google";
     return p.voiceLang !== code
       ? `${who} (${lang(p.voiceLang).name} voice)`
       : p.unsure
@@ -519,23 +542,34 @@ export default function CheckPage() {
         <p className="mb-3 text-sm text-muted">
           How the app listens to the patient, and whether it can read your words
           aloud in their language: with this laptop's own voice, or online with
-          Botlhale's South African voices or Google's. Press play to hear each
+          Microsoft's, Botlhale's or Google's voices. Press play to hear each
           one. Where there is no voice, send your words with the WhatsApp or SMS
           button.
         </p>
-        {gVoiceError && !settings.botlhaleRefreshToken && (
+        {aVoiceError && (
           <p
             className="mb-3 flex items-start gap-1.5 rounded-lg bg-danger-soft px-2 py-1.5 text-xs text-danger"
-            data-testid="google-voice-error"
+            data-testid="azure-voice-error"
           >
             <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-            {gVoiceError}
+            {aVoiceError}
           </p>
         )}
-        {!settings.botlhaleRefreshToken && (
+        {gVoiceError &&
+          !settings.botlhaleRefreshToken &&
+          !settings.azureSpeechKey && (
+            <p
+              className="mb-3 flex items-start gap-1.5 rounded-lg bg-danger-soft px-2 py-1.5 text-xs text-danger"
+              data-testid="google-voice-error"
+            >
+              <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+              {gVoiceError}
+            </p>
+          )}
+        {!settings.azureSpeechKey && (
           <p className="mb-3 text-xs text-muted">
-            Connect Botlhale in Settings for isiZulu, isiXhosa, Setswana, Sepedi
-            and Tshivenda voices.
+            Add a Microsoft Speech key in Settings (Speech) for isiZulu,
+            isiXhosa, siSwati and isiNdebele voices.
           </p>
         )}
         <table className="w-full text-sm" data-testid="lang-table">
