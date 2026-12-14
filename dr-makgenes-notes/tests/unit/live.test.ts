@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { agentTurn, claudeNote, claudeTranslate } from "../../src/lib/ai";
 import { googleTranscribe, googleTranslate } from "../../src/lib/cloud";
-import { lang, type LangCode } from "../../src/lib/languages";
+import { googleVoices, pickGoogleVoice } from "../../src/lib/tts";
+import { LANGUAGES, lang, type LangCode } from "../../src/lib/languages";
 import {
   DEFAULT_SETTINGS,
   emptyNote,
@@ -187,4 +188,16 @@ describe.skipIf(!googleKey)("live Google APIs", () => {
       }
     },
   );
+
+  // Reports which languages Google can read aloud; the app falls back to
+  // WhatsApp/SMS where it can't. Fails only on a key or API problem.
+  it("Google voices for each language", { timeout: T }, async () => {
+    const voices = await googleVoices(googleKey);
+    const rows = LANGUAGES.map(
+      (l) =>
+        `${l.name}: ${pickGoogleVoice(voices, l.code)?.name ?? "no Google voice"}`,
+    );
+    console.log(rows.join("\n"));
+    expect(voices.length).toBeGreaterThan(0);
+  });
 });

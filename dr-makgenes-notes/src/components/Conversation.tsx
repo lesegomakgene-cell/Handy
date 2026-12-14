@@ -16,7 +16,7 @@ import { useStore } from "../store";
 import { lang } from "../lib/languages";
 import type { Consultation, TranslationSource, Utterance } from "../lib/types";
 import { suggestPhrase } from "../lib/phrasebook";
-import { speak } from "../lib/tts";
+import { speakTranslation } from "../lib/tts";
 import { openLink, smsLink, whatsappLink } from "../lib/messaging";
 
 const SOURCE_LABEL: Record<TranslationSource, string> = {
@@ -95,6 +95,7 @@ function Line({ c, u }: { c: Consultation; u: Utterance }) {
     useTranslation: applyTranslation,
     phrases,
     settings,
+    toast,
     online,
   } = useStore();
   const [editing, setEditing] = useState<"original" | "translation" | null>(
@@ -253,14 +254,11 @@ function Line({ c, u }: { c: Consultation; u: Utterance }) {
             <IconBtn
               title={`Read aloud in ${lang(u.translationLang).name}`}
               onClick={() =>
-                speak(
+                void speakTranslation(
                   u.translation!,
                   u.translationLang,
-                  settings.langOverrides,
-                ) ||
-                alert(
-                  `This device has no ${lang(u.translationLang).name} voice. Show the patient screen or paste the text in the call's chat.`,
-                )
+                  settings,
+                ).catch((e: Error) => toast(e.message))
               }
             >
               <Volume2 size={13} />

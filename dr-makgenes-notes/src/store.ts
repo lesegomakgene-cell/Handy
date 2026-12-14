@@ -32,7 +32,7 @@ import {
 } from "./lib/ai";
 import { googleTranslate, transcribe } from "./lib/cloud";
 import { b64ToBlob, blobToB64 } from "./lib/speech";
-import { speak } from "./lib/tts";
+import { speakTranslation } from "./lib/tts";
 import { buildOfflineNote } from "./lib/localNotes";
 
 export type View =
@@ -380,19 +380,20 @@ export const useStore = create<State>((set, get) => {
       at: u.at,
     });
     if (u.speaker === "doctor" && c.status === "active") {
-      const spoken =
-        s.speakTranslations &&
-        speak(u.translation, u.translationLang, s.langOverrides);
-      // On a phone call the patient can't see a screen: if the laptop can't say
-      // it either, the doctor must send it. Say so once per consultation.
-      if (!spoken && c.channel === "phone" && !noVoiceWarned.has(id)) {
+      const say = async () => {
+        if (!s.speakTranslations)
+          throw new Error("Reading aloud is off (Settings).");
+        await speakTranslation(u.translation!, u.translationLang, s);
+      };
+      say().catch((e: Error) => {
+        // On a phone call the patient can't see a screen: if the laptop can't
+        // say it either, the doctor must send it. Say why once per consultation.
+        if (c.channel !== "phone" || noVoiceWarned.has(id)) return;
         noVoiceWarned.add(id);
         get().toast(
-          s.speakTranslations
-            ? `This laptop has no ${lang(u.translationLang).name} voice to read your words to the patient. Use the WhatsApp or SMS button on your line to send them.`
-            : `Reading aloud is off (Settings). Use the WhatsApp or SMS button on your line to send your words to the patient.`,
+          `${e.message} Meanwhile, use the WhatsApp or SMS button on your line to send your words to the patient.`,
         );
-      }
+      });
     }
 
     const n = (sinceNote.get(id) ?? 0) + 1;

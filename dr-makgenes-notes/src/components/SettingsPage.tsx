@@ -401,8 +401,8 @@ export default function SettingsPage() {
               checked={settings.speakTranslations}
               onChange={(e) => set("speakTranslations", e.target.checked)}
             />
-            Read my translated words aloud when this device has a voice for the
-            patient's language
+            Read my translated words aloud in the patient&apos;s language (this
+            laptop&apos;s voice, or Google&apos;s when it has none)
           </label>
           <button
             className="self-start text-xs text-brand underline"

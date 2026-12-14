@@ -58,3 +58,111 @@ describe("appVoiceHeard", () => {
     expect(tts.appVoiceHeard(5_000, 9_000)).toBe(false); // before
   });
 });
+
+describe("Google voices", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const VOICES = [
+    { name: "af-ZA-Standard-A", languageCodes: ["af-ZA"] },
+    { name: "zu-ZA-Standard-A", languageCodes: ["zu-ZA"] },
+    { name: "zu-ZA-Chirp3-HD-Aoede", languageCodes: ["zu-ZA"] },
+    { name: "en-ZA-Standard-A", languageCodes: ["en-ZA"] },
+  ];
+
+  it("picks the most natural South African voice, and none where Google has none", async () => {
+    vi.resetModules();
+    const { pickGoogleVoice } = await import("../../src/lib/tts");
+    expect(pickGoogleVoice(VOICES, "zu")).toEqual({
+      languageCode: "zu-ZA",
+      name: "zu-ZA-Chirp3-HD-Aoede",
+    });
+    expect(pickGoogleVoice(VOICES, "af")?.name).toBe("af-ZA-Standard-A");
+    expect(pickGoogleVoice(VOICES, "xh")).toBeNull();
+  });
+
+  async function loadNoDeviceVoice(
+    fetchImpl: (url: string, init?: RequestInit) => unknown,
+  ) {
+    vi.resetModules();
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [],
+      speak: () => {},
+      cancel: () => {},
+    });
+    const played: string[] = [];
+    vi.stubGlobal(
+      "Audio",
+      class {
+        src: string;
+        onended: null | (() => void) = null;
+        onerror: null | (() => void) = null;
+        constructor(src: string) {
+          this.src = src;
+        }
+        play() {
+          played.push(this.src);
+          return Promise.resolve();
+        }
+        pause() {}
+      },
+    );
+    const calls: { url: string; body?: unknown }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      calls.push({
+        url,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      return fetchImpl(url, init);
+    });
+    const tts = await import("../../src/lib/tts");
+    return { tts, played, calls };
+  }
+
+  const ok = (json: unknown) => ({ ok: true, json: async () => json });
+
+  it("speaks with Google when the laptop has no voice, and the microphone ignores it", async () => {
+    const { tts, played, calls } = await loadNoDeviceVoice((url) =>
+      url.includes("/voices")
+        ? ok({ voices: VOICES })
+        : ok({ audioContent: "QUJD" }),
+    );
+    const how = await tts.speakTranslation("Sawubona", "zu", {
+      googleApiKey: "k",
+    });
+    expect(how).toBe("google");
+    expect(played).toEqual(["data:audio/mpeg;base64,QUJD"]);
+    const synth = calls.find((c) => c.url.includes("text:synthesize"));
+    expect(synth?.body).toMatchObject({
+      input: { text: "Sawubona" },
+      voice: { languageCode: "zu-ZA", name: "zu-ZA-Chirp3-HD-Aoede" },
+    });
+    expect(tts.appVoiceHeard(Date.now())).toBe(true);
+  });
+
+  it("explains when Google has no voice, no key, or the API is off", async () => {
+    const { tts } = await loadNoDeviceVoice(() => ok({ voices: VOICES }));
+    await expect(
+      tts.speakTranslation("Molo", "xh", { googleApiKey: "k" }),
+    ).rejects.toThrow(/nor Google has a voice for isiXhosa/);
+    await expect(
+      tts.speakTranslation("Molo", "xh", { googleApiKey: "" }),
+    ).rejects.toThrow(/Add a Google key/);
+
+    const off = await loadNoDeviceVoice(() => ({
+      ok: false,
+      statusText: "Forbidden",
+      json: async () => ({
+        error: {
+          status: "PERMISSION_DENIED",
+          message:
+            "Cloud Text-to-Speech API has not been used in project 1 before or it is disabled.",
+        },
+      }),
+    }));
+    await expect(
+      off.tts.speakTranslation("Sawubona", "zu", { googleApiKey: "k" }),
+    ).rejects.toThrow(/Text-to-Speech API is not turned on/);
+  });
+});

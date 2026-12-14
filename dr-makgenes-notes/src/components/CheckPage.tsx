@@ -18,7 +18,13 @@ import { LANGUAGES, engineCode, lang, type LangCode } from "../lib/languages";
 import { claudeNote, claudeTranslate, describeAiError } from "../lib/ai";
 import { googleTranslate, transcribe } from "../lib/cloud";
 import { LiveRecognizer, microphoneStream, stopStream } from "../lib/speech";
-import { canSpeak, speak } from "../lib/tts";
+import {
+  canSpeak,
+  googleVoices,
+  pickGoogleVoice,
+  speakTranslation,
+  type GoogleVoice,
+} from "../lib/tts";
 import { canRecordForLater, micCapture } from "./CaptureBar";
 import { emptyNote, newId, type Consultation } from "../lib/types";
 
@@ -34,7 +40,7 @@ function secs(ms: number) {
 }
 
 export default function CheckPage() {
-  const { settings, online } = useStore();
+  const { settings, online, toast } = useStore();
   const patientLang: LangCode =
     settings.defaultPatientLang === "en" ? "zu" : settings.defaultPatientLang;
   const [aiLang, setAiLang] = useState<LangCode>(patientLang);
@@ -46,6 +52,23 @@ export default function CheckPage() {
   const [heard, setHeard] = useState<Partial<Record<LangCode, boolean>>>({});
   const [offline, setOffline] = useState<Result>(IDLE);
   const [voicesReady, setVoicesReady] = useState(0);
+
+  // Google's voices, for languages this laptop has no voice for.
+  const [gVoices, setGVoices] = useState<GoogleVoice[] | null>(null);
+  const [gVoiceError, setGVoiceError] = useState("");
+  useEffect(() => {
+    setGVoices(null);
+    setGVoiceError("");
+    if (!settings.googleApiKey || !online) return;
+    let live = true;
+    googleVoices(settings.googleApiKey).then(
+      (v) => live && setGVoices(v),
+      (e: Error) => live && setGVoiceError(e.message),
+    );
+    return () => {
+      live = false;
+    };
+  }, [settings.googleApiKey, online]);
 
   // Voices load late in Chrome.
   useEffect(() => {
@@ -366,8 +389,12 @@ export default function CheckPage() {
     }
   }
 
-  const voiceFor = (code: LangCode) =>
-    voicesReady >= 0 && canSpeak(code, settings.langOverrides);
+  const voiceFor = (code: LangCode): "device" | "google" | null =>
+    voicesReady >= 0 && canSpeak(code, settings.langOverrides)
+      ? "device"
+      : gVoices && pickGoogleVoice(gVoices, code, settings.langOverrides)
+        ? "google"
+        : null;
 
   return (
     <div
@@ -480,10 +507,25 @@ export default function CheckPage() {
           4 · Each language at a glance
         </h2>
         <p className="mb-3 text-sm text-muted">
-          How the app listens to the patient, and whether this laptop can read
-          your words aloud. Where there is no voice, send your words with the
-          WhatsApp or SMS button.
+          How the app listens to the patient, and whether it can read your words
+          aloud in their language: with this laptop's own voice, or with
+          Google's (needs the internet). Press play to hear it. Where there is
+          no voice, send your words with the WhatsApp or SMS button.
         </p>
+        {gVoiceError && (
+          <p
+            className="mb-3 flex items-start gap-1.5 rounded-lg bg-danger-soft px-2 py-1.5 text-xs text-danger"
+            data-testid="google-voice-error"
+          >
+            <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+            {gVoiceError}
+          </p>
+        )}
+        {!settings.googleApiKey && (
+          <p className="mb-3 text-xs text-muted">
+            Add a Google key in Settings to use Google&apos;s voices.
+          </p>
+        )}
         <table className="w-full text-sm" data-testid="lang-table">
           <thead className="text-left text-xs text-muted uppercase">
             <tr>
@@ -528,11 +570,19 @@ export default function CheckPage() {
                     ) : voice ? (
                       <button
                         className="btn-ghost px-1 py-0.5 text-xs"
+                        data-testid={`play-${l.code}`}
                         onClick={() =>
-                          speak(l.greeting, l.code, settings.langOverrides)
+                          void speakTranslation(
+                            l.greeting,
+                            l.code,
+                            settings,
+                          ).catch((e: Error) => toast(e.message, "error"))
                         }
                       >
-                        <Volume2 size={13} /> Yes, play
+                        <Volume2 size={13} />{" "}
+                        {voice === "google"
+                          ? "Google voice, play"
+                          : "Yes, play"}
                       </button>
                     ) : (
                       <span className="text-muted">No: use WhatsApp/SMS</span>
