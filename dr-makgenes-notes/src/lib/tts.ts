@@ -1,13 +1,20 @@
 /**
  * Reading the doctor's translated words aloud in the patient's language.
  *
- * Two voices: the device's own (works offline, but Macs and most laptops have
- * none for the Nguni and Sotho languages), and Google Cloud Text-to-Speech,
- * using the same Google key as speech recognition. The device voice is used
- * when there is one; otherwise Google, when it has a voice for the language.
+ * Voices, in order: the device's own (works offline, but Macs and most
+ * laptops have none for the Nguni and Sotho languages); Botlhale AI's South
+ * African voices; Google Cloud Text-to-Speech (Afrikaans and English among
+ * South Africa's languages); and, last, Botlhale's voice for a closely related
+ * language.
  */
 import type { LangCode, LangCodeOverrides } from "./languages";
 import { engineCode, lang } from "./languages";
+import {
+  BOTLHALE_MAYBE,
+  BOTLHALE_VOICES,
+  RELATED_VOICE,
+  botlhaleSynthesize,
+} from "./botlhale";
 
 function voicesFor(
   code: LangCode,
@@ -150,36 +157,11 @@ function stopAudio() {
   }
 }
 
-/** Speaks with Google. Throws a readable error. Resolves once playing starts. */
-export async function googleSpeak(
-  key: string,
-  text: string,
-  code: LangCode,
-  overrides?: LangCodeOverrides,
-): Promise<void> {
-  const voice = pickGoogleVoice(await googleVoices(key), code, overrides);
-  if (!voice)
-    throw new Error(
-      `Neither this laptop nor Google has a voice for ${lang(code).name}.`,
-    );
-  const res = await fetch(
-    `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(key)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        input: { text },
-        voice,
-        audioConfig: { audioEncoding: "MP3", speakingRate: 0.92 },
-      }),
-    },
-  );
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(googleTtsError(json, res.statusText));
-  if (!json.audioContent) throw new Error("Google returned no audio.");
+/** Plays an audio file as the app's voice. Resolves once playing starts. */
+async function playAudio(src: string): Promise<void> {
   stopAudio();
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-  const a = new Audio(`data:audio/mpeg;base64,${json.audioContent}`);
+  const a = new Audio(src);
   audio = a;
   startSpeaking();
   const finished = () => {
@@ -199,29 +181,133 @@ export async function googleSpeak(
   }
 }
 
-export type SpokenWith = "device" | "google";
+/** Speaks with Google. Throws a readable error. Resolves once playing starts. */
+export async function googleSpeak(
+  key: string,
+  text: string,
+  code: LangCode,
+  overrides?: LangCodeOverrides,
+): Promise<void> {
+  const voice = pickGoogleVoice(await googleVoices(key), code, overrides);
+  if (!voice) throw new Error(`Google has no ${lang(code).name} voice.`);
+  const res = await fetch(
+    `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(key)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        input: { text },
+        voice,
+        audioConfig: { audioEncoding: "MP3", speakingRate: 0.92 },
+      }),
+    },
+  );
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(googleTtsError(json, res.statusText));
+  if (!json.audioContent) throw new Error("Google returned no audio.");
+  await playAudio(`data:audio/mpeg;base64,${json.audioContent}`);
+}
+
+export interface VoiceSettings {
+  googleApiKey: string;
+  botlhaleRefreshToken?: string;
+  langOverrides?: LangCodeOverrides;
+}
+
+export interface Spoken {
+  engine: "device" | "botlhale" | "google";
+  /** The language whose voice read it: differs where a related voice stood in. */
+  voiceLang: LangCode;
+}
+
+/** Botlhale codes that turned out not to have a voice, so they aren't retried. */
+const botlhaleMissing = new Set<string>();
 
 /**
- * Reads text aloud in the patient's language with whichever voice exists.
- * Resolves to how it was spoken; throws a readable error when it can't be.
+ * Reads text aloud in the patient's language with the best voice there is:
+ * the laptop's own, then Botlhale's South African voices, then Google's, then
+ * Botlhale's voice for a closely related language. Throws a readable error,
+ * naming everything tried, when none can.
  */
 export async function speakTranslation(
   text: string,
   code: LangCode,
-  s: { googleApiKey: string; langOverrides?: LangCodeOverrides },
-): Promise<SpokenWith> {
+  s: VoiceSettings,
+): Promise<Spoken> {
   if (!text) throw new Error("Nothing to read.");
-  if (speak(text, code, s.langOverrides)) return "device";
-  if (!s.googleApiKey)
-    throw new Error(
-      `This laptop has no ${lang(code).name} voice. Add a Google key in Settings to use Google's voices.`,
-    );
+  const name = lang(code).name;
+  if (speak(text, code, s.langOverrides))
+    return { engine: "device", voiceLang: code };
   if (typeof navigator !== "undefined" && navigator.onLine === false)
     throw new Error(
-      `This laptop has no ${lang(code).name} voice, and Google's voices need the internet.`,
+      `This laptop has no ${name} voice, and the online voices need the internet.`,
     );
-  await googleSpeak(s.googleApiKey, text, code, s.langOverrides);
-  return "google";
+  if (!s.botlhaleRefreshToken && !s.googleApiKey)
+    throw new Error(
+      `This laptop has no ${name} voice. Connect Botlhale in Settings for South African voices.`,
+    );
+
+  const problems: string[] = [];
+  const tryBotlhale = async (voiceLang: LangCode, bCode: string) => {
+    if (!s.botlhaleRefreshToken || botlhaleMissing.has(bCode)) return false;
+    try {
+      await playAudio(
+        await botlhaleSynthesize(s.botlhaleRefreshToken, text, bCode),
+      );
+      return true;
+    } catch (e) {
+      const msg = (e as Error).message;
+      // An unsupported language comes back as a request error; remember it.
+      if (!BOTLHALE_VOICES[voiceLang] && !/connect|internet|fetch/i.test(msg))
+        botlhaleMissing.add(bCode);
+      problems.push(msg);
+      return false;
+    }
+  };
+
+  const own = BOTLHALE_VOICES[code] ?? BOTLHALE_MAYBE[code];
+  if (own && (await tryBotlhale(code, own)))
+    return { engine: "botlhale", voiceLang: code };
+
+  if (s.googleApiKey) {
+    try {
+      await googleSpeak(s.googleApiKey, text, code, s.langOverrides);
+      return { engine: "google", voiceLang: code };
+    } catch (e) {
+      problems.push((e as Error).message);
+    }
+  }
+
+  const related = RELATED_VOICE[code];
+  const relatedCode = related && BOTLHALE_VOICES[related];
+  if (related && relatedCode && (await tryBotlhale(related, relatedCode)))
+    return { engine: "botlhale", voiceLang: related };
+
+  if (!s.botlhaleRefreshToken)
+    problems.push("Connect Botlhale in Settings for South African voices.");
+  throw new Error(
+    `No ${name} voice could read this. ${[...new Set(problems)].join(" ")}`,
+  );
+}
+
+/** What will read each language aloud, as far as can be known without speaking. */
+export function voicePlan(
+  code: LangCode,
+  s: VoiceSettings,
+  googleList: GoogleVoice[] | null,
+): { engine: Spoken["engine"]; voiceLang: LangCode; unsure?: boolean } | null {
+  if (canSpeak(code, s.langOverrides))
+    return { engine: "device", voiceLang: code };
+  if (s.botlhaleRefreshToken && BOTLHALE_VOICES[code])
+    return { engine: "botlhale", voiceLang: code };
+  if (googleList && pickGoogleVoice(googleList, code, s.langOverrides))
+    return { engine: "google", voiceLang: code };
+  const related = RELATED_VOICE[code];
+  if (s.botlhaleRefreshToken && related)
+    return { engine: "botlhale", voiceLang: related, unsure: true };
+  if (s.botlhaleRefreshToken && BOTLHALE_MAYBE[code])
+    return { engine: "botlhale", voiceLang: code, unsure: true };
+  return null;
 }
 
 // ---- Not hearing ourselves ----

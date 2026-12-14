@@ -88,7 +88,7 @@ test("reads the doctor's words aloud with Google's voice when the laptop has non
   await page.getByRole("button", { name: "Check", exact: true }).click();
   const table = page.getByTestId("lang-table");
   await expect(table.locator("tr", { hasText: "isiZulu" })).toContainText(
-    "Google voice",
+    "Google: play",
   );
   await expect(table.locator("tr", { hasText: "isiXhosa" })).toContainText(
     "No: use WhatsApp/SMS",
@@ -116,6 +116,112 @@ test("reads the doctor's words aloud with Google's voice when the laptop has non
     input: { text: "Ingabe unobuhlungu esifubeni?" },
   });
   await expect(page.getByText(/no isiZulu voice/)).toHaveCount(0);
+});
+
+test("connects Botlhale and reads every South African language it can", async ({
+  page,
+}) => {
+  await mockClaude(page);
+  const ttsCalls: Record<string, string>[] = [];
+  const played: string[] = [];
+  await page.route("https://api.botlhale.xyz/**", async (r) => {
+    const url = r.request().url();
+    const body = r.request().postData() ?? "";
+    const field = (k: string) =>
+      body.match(new RegExp(`name="${k}"\\r\\n\\r\\n([^\\r]*)`))?.[1] ?? "";
+    if (url.endsWith("/auth/create_user"))
+      return r.fulfill({
+        json: {
+          message: "Your username is dr@x.co.za and a password was sent.",
+        },
+      });
+    if (url.endsWith("/auth/login"))
+      return field("password") === "Temp#123"
+        ? r.fulfill({ json: { refresh_token: "refresh-1" } })
+        : r.fulfill({ status: 401, json: { error: "Invalid credentials" } });
+    if (url.endsWith("/auth/generate"))
+      return r.fulfill({
+        json: { AuthenticationResult: { IdToken: "id-1", ExpiresIn: 86400 } },
+      });
+    if (url.endsWith("/tts")) {
+      const code = field("language_code");
+      ttsCalls.push({ code, text: field("text_msg") });
+      return [
+        "zu-ZA",
+        "xh-ZA",
+        "tn-ZA",
+        "nso-ZA",
+        "vr-ZA",
+        "af-ZA",
+        "en-ZA",
+      ].includes(code)
+        ? r.fulfill({
+            json: { speech_responseURL: `https://audio.example/${code}.wav` },
+          })
+        : r.fulfill({ status: 400, json: { error: "Unsupported language" } });
+    }
+    return r.fulfill({ status: 404, body: "" });
+  });
+  await page.route("https://audio.example/**", (r) => {
+    played.push(r.request().url());
+    return r.fulfill({
+      contentType: "audio/wav",
+      body: Buffer.from(SILENT_WAV, "base64"),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByTestId("anthropic-key").fill("sk-ant-test");
+  const box = page.getByTestId("botlhale");
+  await box.getByLabel("Botlhale email").fill("dr@x.co.za");
+  await box.getByRole("button", { name: "Email me a password" }).click();
+  await expect(box.getByTestId("botlhale-msg")).toContainText("password");
+  await box.getByLabel("Botlhale password").fill("wrong");
+  await box.getByRole("button", { name: "Connect" }).click();
+  await expect(box.getByTestId("botlhale-msg")).toContainText(
+    "Invalid credentials",
+  );
+  await box.getByLabel("Botlhale password").fill("Temp#123");
+  await box.getByRole("button", { name: "Connect" }).click();
+  await expect(box).toContainText("connected as dr@x.co.za");
+
+  // The Check page names the voice for each language.
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const row = (name: string) =>
+    page
+      .getByTestId("lang-table")
+      .getByRole("row", { name: new RegExp(`^${name} `) });
+  await expect(row("isiZulu")).toContainText("Botlhale: play");
+  await expect(row("Tshivenda")).toContainText("Botlhale: play");
+  await expect(row("siSwati")).toContainText("Botlhale (isiZulu voice)");
+  await expect(row("Sesotho")).toContainText("Botlhale (Sepedi voice)");
+  await expect(row("Xitsonga")).toContainText("Botlhale (trying)");
+  await page.getByTestId("play-ve").click();
+  await expect.poll(() => played).toContain("https://audio.example/vr-ZA.wav");
+  await page.screenshot({
+    path: "test-results/check-voices.png",
+    fullPage: true,
+  });
+
+  // In a phone consultation, the doctor's translated line is read in isiZulu.
+  await page
+    .getByRole("button", { name: "Consultations", exact: true })
+    .click();
+  await page.getByRole("radio", { name: /^Phone call/ }).click();
+  await page.getByRole("radio", { name: /isiZulu/ }).click();
+  await page.getByLabel("Patient name").fill("Thandi Nkosi");
+  await page.getByTestId("start-consult").click();
+  await page.getByRole("radio", { name: "Me", exact: true }).click();
+  await page.getByTestId("typed-input").fill("Do you have chest pain?");
+  await page.getByTestId("typed-input").press("Enter");
+  await expect
+    .poll(() => ttsCalls.at(-1))
+    .toEqual({ code: "zu-ZA", text: "Ingabe unobuhlungu esifubeni?" });
+  await expect
+    .poll(() => played.at(-1))
+    .toBe("https://audio.example/zu-ZA.wav");
+  await expect(page.getByText(/voice/i)).toHaveCount(0);
 });
 
 const SILENT_WAV =

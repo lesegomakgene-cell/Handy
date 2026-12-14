@@ -131,7 +131,7 @@ describe("Google voices", () => {
     const how = await tts.speakTranslation("Sawubona", "zu", {
       googleApiKey: "k",
     });
-    expect(how).toBe("google");
+    expect(how).toEqual({ engine: "google", voiceLang: "zu" });
     expect(played).toEqual(["data:audio/mpeg;base64,QUJD"]);
     const synth = calls.find((c) => c.url.includes("text:synthesize"));
     expect(synth?.body).toMatchObject({
@@ -145,10 +145,12 @@ describe("Google voices", () => {
     const { tts } = await loadNoDeviceVoice(() => ok({ voices: VOICES }));
     await expect(
       tts.speakTranslation("Molo", "xh", { googleApiKey: "k" }),
-    ).rejects.toThrow(/nor Google has a voice for isiXhosa/);
+    ).rejects.toThrow(
+      /No isiXhosa voice.*Google has no isiXhosa voice.*Connect Botlhale/,
+    );
     await expect(
       tts.speakTranslation("Molo", "xh", { googleApiKey: "" }),
-    ).rejects.toThrow(/Add a Google key/);
+    ).rejects.toThrow(/Connect Botlhale in Settings/);
 
     const off = await loadNoDeviceVoice(() => ({
       ok: false,

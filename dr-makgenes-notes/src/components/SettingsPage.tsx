@@ -6,6 +6,11 @@ import type { Consultation, Settings, SttEngine } from "../lib/types";
 import * as db from "../lib/db";
 import { download } from "../lib/export";
 import { browserRecognitionAvailable } from "../lib/speech";
+import {
+  botlhaleBearer,
+  botlhaleCreateUser,
+  botlhaleLogin,
+} from "../lib/botlhale";
 
 const MODELS = [
   {
@@ -401,9 +406,9 @@ export default function SettingsPage() {
               checked={settings.speakTranslations}
               onChange={(e) => set("speakTranslations", e.target.checked)}
             />
-            Read my translated words aloud in the patient&apos;s language (this
-            laptop&apos;s voice, or Google&apos;s when it has none)
+            Read my translated words aloud in the patient&apos;s language
           </label>
+          <BotlhaleConnect />
           <button
             className="self-start text-xs text-brand underline"
             onClick={() => setShowCodes(!showCodes)}
@@ -613,6 +618,142 @@ function LanguageCodes() {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * Connects Botlhale AI, for South African voices: Botlhale emails a password
+ * for the address entered, and logging in with it stores the refresh token.
+ */
+function BotlhaleConnect() {
+  const { settings, saveSettings, toast } = useStore();
+  const [email, setEmail] = useState(settings.botlhaleEmail);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const connected = !!settings.botlhaleRefreshToken;
+
+  const run = async (label: string, f: () => Promise<string>) => {
+    setBusy(label);
+    setMsg(null);
+    try {
+      setMsg({ ok: true, text: await f() });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-line p-3" data-testid="botlhale">
+      <p className="text-sm font-semibold">
+        South African voices (Botlhale AI){" "}
+        {connected && (
+          <span className="ml-1 text-xs font-normal text-brand">
+            connected{settings.botlhaleEmail && ` as ${settings.botlhaleEmail}`}
+          </span>
+        )}
+      </p>
+      <p className="mb-2 text-xs text-muted">
+        Reads your words aloud in isiZulu, isiXhosa, Setswana, Sepedi,
+        Tshivenda, Afrikaans and English. siSwati and isiNdebele are read with
+        the isiZulu voice, and Sesotho with the Sepedi voice. Botlhale has no
+        Xitsonga voice yet: for Xitsonga, send your words by WhatsApp or SMS.
+      </p>
+      {connected ? (
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="btn-ghost text-xs"
+            disabled={!!busy}
+            onClick={() =>
+              void run("test", async () => {
+                await botlhaleBearer(settings.botlhaleRefreshToken, true);
+                return "Botlhale is connected and working.";
+              })
+            }
+          >
+            {busy === "test" ? "Checking…" : "Check connection"}
+          </button>
+          <button
+            className="btn-ghost text-xs"
+            onClick={() => {
+              void saveSettings({ botlhaleRefreshToken: "" });
+              toast("Botlhale disconnected.");
+            }}
+          >
+            Disconnect
+          </button>
+        </div>
+      ) : (
+        <div className="grid gap-2">
+          <ol className="list-decimal space-y-0.5 pl-5 text-xs text-muted">
+            <li>
+              Type your email and press <b>Email me a password</b>. If you
+              already have a Botlhale account, skip this.
+            </li>
+            <li>
+              Type the password from Botlhale&apos;s email and press{" "}
+              <b>Connect</b>.
+            </li>
+          </ol>
+          <input
+            className="input"
+            type="email"
+            placeholder="Email"
+            aria-label="Botlhale email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value.trim())}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="btn-ghost text-xs"
+              disabled={!email || !!busy}
+              onClick={() =>
+                void run("create", () => botlhaleCreateUser(email))
+              }
+            >
+              {busy === "create" ? "Sending…" : "Email me a password"}
+            </button>
+          </div>
+          <input
+            className="input"
+            type="password"
+            placeholder="Password from Botlhale's email"
+            aria-label="Botlhale password"
+            autoComplete="off"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <button
+            className="btn-primary self-start"
+            disabled={!email || !password || !!busy}
+            onClick={() =>
+              void run("login", async () => {
+                const token = await botlhaleLogin(email, password);
+                await botlhaleBearer(token, true);
+                await saveSettings({
+                  botlhaleRefreshToken: token,
+                  botlhaleEmail: email,
+                });
+                setPassword("");
+                return "Connected. Open Check to hear each language.";
+              })
+            }
+          >
+            {busy === "login" ? "Connecting…" : "Connect"}
+          </button>
+        </div>
+      )}
+      {msg && (
+        <p
+          className={`mt-2 text-xs ${msg.ok ? "text-brand" : "text-danger"}`}
+          data-testid="botlhale-msg"
+        >
+          {msg.text}
+        </p>
+      )}
     </div>
   );
 }

@@ -49,12 +49,13 @@ bank card for the AI account (pay as you go).
      3 Listening: test isiXhosa, Sesotho, Setswana, Sepedi and isiZulu. Ask
        someone to speak, or play a WhatsApp voice note in that language on
        the speakerphone. Check the words come out right.
-     4 The table shows which languages can be read aloud: with the
-       laptop's own voice, or Google's voice (needs the internet and the
-       Google key). Press play to hear each one. If it says to turn on
-       Google's Text-to-Speech API: in Google Cloud, open APIs & Services >
-       Library, search "Cloud Text-to-Speech API" and click Enable. For
-       languages with no voice, use the WhatsApp / SMS buttons.
+     4 The table shows which voice reads each language aloud. Press play
+       to hear each one. For the South African voices, first connect
+       Botlhale in Settings (South African voices): type your email, press
+       "Email me a password", then type the password from the email and
+       press Connect. siSwati and isiNdebele use the isiZulu voice, Sesotho
+       the Sepedi voice. Xitsonga has no voice yet: use the WhatsApp / SMS
+       buttons for it.
    - Do one practice consultation with a family member on a phone call.
 
 

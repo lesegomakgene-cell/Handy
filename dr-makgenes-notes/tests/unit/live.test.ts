@@ -11,6 +11,11 @@ import { describe, expect, it } from "vitest";
 import { agentTurn, claudeNote, claudeTranslate } from "../../src/lib/ai";
 import { googleTranscribe, googleTranslate } from "../../src/lib/cloud";
 import { googleVoices, pickGoogleVoice } from "../../src/lib/tts";
+import {
+  BOTLHALE_MAYBE,
+  BOTLHALE_VOICES,
+  botlhaleSynthesize,
+} from "../../src/lib/botlhale";
 import { LANGUAGES, lang, type LangCode } from "../../src/lib/languages";
 import {
   DEFAULT_SETTINGS,
@@ -200,4 +205,24 @@ describe.skipIf(!googleKey)("live Google APIs", () => {
     console.log(rows.join("\n"));
     expect(voices.length).toBeGreaterThan(0);
   });
+});
+
+const botlhaleToken = process.env.BOTLHALE_REFRESH_TOKEN ?? "";
+
+// Botlhale voices: which languages actually come back with audio.
+describe.skipIf(!botlhaleToken)("live Botlhale voices", () => {
+  for (const l of LANGUAGES)
+    it(`Botlhale voice for ${l.name}`, { timeout: T }, async () => {
+      const code = BOTLHALE_VOICES[l.code] ?? BOTLHALE_MAYBE[l.code];
+      if (!code) return;
+      try {
+        const url = await botlhaleSynthesize(botlhaleToken, l.greeting, code);
+        console.log(`${l.name} (${code}): ${url.split("?")[0]}`);
+        expect(url).toMatch(/^https:\/\//);
+      } catch (e) {
+        // Only the languages Botlhale lists with a voice must work.
+        if (BOTLHALE_VOICES[l.code]) throw e;
+        console.warn(`${l.name} (${code}): ${(e as Error).message}`);
+      }
+    });
 });

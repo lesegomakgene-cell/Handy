@@ -19,10 +19,9 @@ import { claudeNote, claudeTranslate, describeAiError } from "../lib/ai";
 import { googleTranslate, transcribe } from "../lib/cloud";
 import { LiveRecognizer, microphoneStream, stopStream } from "../lib/speech";
 import {
-  canSpeak,
   googleVoices,
-  pickGoogleVoice,
   speakTranslation,
+  voicePlan,
   type GoogleVoice,
 } from "../lib/tts";
 import { canRecordForLater, micCapture } from "./CaptureBar";
@@ -389,12 +388,23 @@ export default function CheckPage() {
     }
   }
 
-  const voiceFor = (code: LangCode): "device" | "google" | null =>
-    voicesReady >= 0 && canSpeak(code, settings.langOverrides)
-      ? "device"
-      : gVoices && pickGoogleVoice(gVoices, code, settings.langOverrides)
-        ? "google"
-        : null;
+  const voiceFor = (code: LangCode) =>
+    voicesReady >= 0 ? voicePlan(code, settings, gVoices) : null;
+  const voiceLabel = (code: LangCode) => {
+    const p = voiceFor(code);
+    if (!p) return "";
+    const who =
+      p.engine === "device"
+        ? "This laptop"
+        : p.engine === "botlhale"
+          ? "Botlhale"
+          : "Google";
+    return p.voiceLang !== code
+      ? `${who} (${lang(p.voiceLang).name} voice)`
+      : p.unsure
+        ? `${who} (trying)`
+        : who;
+  };
 
   return (
     <div
@@ -508,11 +518,12 @@ export default function CheckPage() {
         </h2>
         <p className="mb-3 text-sm text-muted">
           How the app listens to the patient, and whether it can read your words
-          aloud in their language: with this laptop's own voice, or with
-          Google's (needs the internet). Press play to hear it. Where there is
-          no voice, send your words with the WhatsApp or SMS button.
+          aloud in their language: with this laptop's own voice, or online with
+          Botlhale's South African voices or Google's. Press play to hear each
+          one. Where there is no voice, send your words with the WhatsApp or SMS
+          button.
         </p>
-        {gVoiceError && (
+        {gVoiceError && !settings.botlhaleRefreshToken && (
           <p
             className="mb-3 flex items-start gap-1.5 rounded-lg bg-danger-soft px-2 py-1.5 text-xs text-danger"
             data-testid="google-voice-error"
@@ -521,9 +532,10 @@ export default function CheckPage() {
             {gVoiceError}
           </p>
         )}
-        {!settings.googleApiKey && (
+        {!settings.botlhaleRefreshToken && (
           <p className="mb-3 text-xs text-muted">
-            Add a Google key in Settings to use Google&apos;s voices.
+            Connect Botlhale in Settings for isiZulu, isiXhosa, Setswana, Sepedi
+            and Tshivenda voices.
           </p>
         )}
         <table className="w-full text-sm" data-testid="lang-table">
@@ -579,10 +591,7 @@ export default function CheckPage() {
                           ).catch((e: Error) => toast(e.message, "error"))
                         }
                       >
-                        <Volume2 size={13} />{" "}
-                        {voice === "google"
-                          ? "Google voice, play"
-                          : "Yes, play"}
+                        <Volume2 size={13} /> {voiceLabel(l.code)}: play
                       </button>
                     ) : (
                       <span className="text-muted">No: use WhatsApp/SMS</span>

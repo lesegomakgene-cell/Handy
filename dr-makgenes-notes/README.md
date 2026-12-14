@@ -6,7 +6,7 @@ During a **live consultation** it:
 
 - **interprets both ways** in all 11 official spoken languages (English, Afrikaans, isiZulu, isiXhosa, Sesotho, Setswana, Sepedi, Xitsonga, Tshivenda, siSwati, isiNdebele):
   - what the **patient** says in their language appears in English for the doctor;
-  - what the **doctor** says in English appears in the patient's language, read aloud in their language (the laptop's own voice, or Google's), and shown in large captions on a **patient screen** the doctor shares in the video call;
+  - what the **doctor** says in English appears in the patient's language, read aloud in their language (the laptop's own voice, Botlhale AI's South African voices, or Google's), and shown in large captions on a **patient screen** the doctor shares in the video call;
 - **writes the clinical note itself**, in SOAP form, while you talk: presenting complaint, history, pertinent negatives, medication, allergies, vitals, assessment, ICD-10 codes, plan, follow-up, red flags and patient instructions in English and in the patient's language;
 - has an **AI assistant** that has read the consultation and does the admin: corrects the note, writes sick notes, referral letters and scripts, and answers "what did the patient say about…";
 - **works offline**: it opens with no internet, keeps a live note with an offline engine, interprets common phrases from an offline phrasebook, records speech to transcribe later, and catches up by itself when the connection returns.
@@ -40,12 +40,12 @@ Most consultations are ordinary cellphone calls, so **Phone call** is the defaul
 
 1. Call the patient on your cellphone and put it **on speaker, close to the laptop**. Start the consultation in the app with _Phone call_ and the patient's cellphone number.
 2. Tap **Patient** while they talk and **Me** while you talk. The patient's words appear in English for you.
-3. Your words are **read aloud in the patient's language**, with the laptop's own voice or, where it has none, Google Cloud Text-to-Speech (same Google key; turn on the Cloud Text-to-Speech API in Google Cloud), so the patient hears them through the call. The app ignores what the microphone picks up while it is reading aloud, so it doesn't interpret its own voice.
+3. Your words are **read aloud in the patient's language**, with the laptop's own voice or, where it has none, Botlhale AI's South African voices (connect once in Settings) or Google Cloud Text-to-Speech, so the patient hears them through the call. The app ignores what the microphone picks up while it is reading aloud, so it doesn't interpret its own voice.
 4. Each of your lines, and the patient instructions in the note, has **WhatsApp** and **SMS** buttons that open the message already written to the patient's number. Check it and press send. This is how the patient gets your words in writing, and the way to reach them when the laptop has no voice for their language.
 
 Listening: Chrome's own recognition handles English, Afrikaans and isiZulu. isiXhosa, Sesotho, Setswana, Sepedi and the others are sent to Google speech-to-text when a Google key is set (Settings → Speech lists them; untick one to use the browser). If Chrome refuses a language mid-call, the app switches it to Google by itself. Google's support for each language and model varies: test each one under **Check**.
 
-Voices: laptops have few South African voices, so the app uses Google's where the laptop has none. The Check page lists which languages have a voice and plays each one. Where neither has a voice, the app tells you once per consultation and you use WhatsApp or SMS instead. Speakerphone sound is quieter and noisier than a headset, so speak clearly and keep the phone near the laptop; Google speech recognition copes with it better than the browser's built-in one.
+Voices: laptops have few South African voices, so the app uses [Botlhale AI](https://botlhale.ai) (isiZulu, isiXhosa, Setswana, Sepedi, Tshivenda, Afrikaans, English) and Google (Afrikaans, English). siSwati and isiNdebele are read with the isiZulu voice and Sesotho with the Sepedi voice; Xitsonga has no voice yet. To connect Botlhale: Settings → Speech → South African voices, enter an email, press **Email me a password**, then enter that password and press **Connect**. The Check page lists which languages have a voice and plays each one. Where neither has a voice, the app tells you once per consultation and you use WhatsApp or SMS instead. Speakerphone sound is quieter and noisier than a headset, so speak clearly and keep the phone near the laptop; Google speech recognition copes with it better than the browser's built-in one.
 
 ## Speech engines
 

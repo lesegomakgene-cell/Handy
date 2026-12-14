@@ -137,6 +137,9 @@ export interface Settings {
   anthropicApiKey: string;
   claudeModel: string;
   googleApiKey: string;
+  /** Botlhale AI connection (South African voices): its long-lived refresh token. */
+  botlhaleRefreshToken: string;
+  botlhaleEmail: string;
   sttEngine: SttEngine;
   openaiSttUrl: string;
   openaiSttKey: string;
@@ -153,7 +156,7 @@ export interface Settings {
    */
   cloudSttLangs: LangCode[];
 
-  /** Speak the doctor's translated words aloud when the device has a voice for the language. */
+  /** Speak the doctor's translated words aloud in the patient's language. */
   speakTranslations: boolean;
   /** Refresh the AI note after this many new lines (0 = only on demand / at the end). */
   autoNoteEvery: number;
@@ -170,6 +173,8 @@ export const DEFAULT_SETTINGS: Settings = {
   anthropicApiKey: "",
   claudeModel: "claude-opus-5-5",
   googleApiKey: "",
+  botlhaleRefreshToken: "",
+  botlhaleEmail: "",
   sttEngine: "webspeech",
   openaiSttUrl: "",
   openaiSttKey: "",
