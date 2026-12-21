@@ -68,19 +68,32 @@ export default function CaptureBar({
   const phraseStart = useRef<number | null>(null);
   const recorders = useRef<SegmentRecorder[]>([]);
   const streams = useRef<MediaStream[]>([]);
+  /** The doctor's microphone, kept open across speaker switches so none is lost. */
+  const mic = useRef<MediaStream | null>(null);
+  /** The speaker whose words are being heard now (live recognition takes a moment to start). */
+  const [listening, setListening] = useState<Speaker | null>(null);
 
-  const stopAll = useCallback(() => {
-    rec.current?.stop();
-    rec.current = null;
-    recorders.current.forEach((r) => r.stop());
-    recorders.current = [];
-    streams.current.forEach(stopStream);
-    streams.current = [];
-    setActive(null);
-    setTwoChannel(false);
-    setLevels({ doctor: 0, patient: 0 });
-    onInterim(null);
-  }, [onInterim]);
+  /** Stops listening, keeping what was heard. `keepMic` holds the microphone for the next speaker. */
+  const stopAll = useCallback(
+    (keepMic = false) => {
+      rec.current?.finish();
+      rec.current = null;
+      recorders.current.forEach((r) => r.stop());
+      recorders.current = [];
+      streams.current.forEach(stopStream);
+      streams.current = [];
+      if (!keepMic) {
+        stopStream(mic.current);
+        mic.current = null;
+      }
+      setListening(null);
+      setActive(null);
+      setTwoChannel(false);
+      setLevels({ doctor: 0, patient: 0 });
+      onInterim(null);
+    },
+    [onInterim],
+  );
 
   useEffect(() => stopAll, [stopAll]);
   useEffect(() => {
@@ -110,6 +123,7 @@ export default function CaptureBar({
         const r = new LiveRecognizer(
           engineCode(code, "webSpeech", settings.langOverrides)!,
           {
+            onReady: () => setListening(speaker),
             onInterim: (t) => {
               if (t && phraseStart.current === null)
                 phraseStart.current = Date.now();
@@ -150,8 +164,9 @@ export default function CaptureBar({
         rec.current = r;
         return;
       }
-      const stream = await microphoneStream();
-      streams.current.push(stream);
+      if (!mic.current?.getAudioTracks().some((t) => t.readyState === "live"))
+        mic.current = await microphoneStream();
+      const stream = mic.current;
       const r = new SegmentRecorder(stream, {
         silenceMs: SILENCE_MS,
         onSegment: (blob, durationMs) => {
@@ -164,6 +179,7 @@ export default function CaptureBar({
       });
       r.start();
       recorders.current.push(r);
+      setListening(speaker);
     },
     [
       c.id,
@@ -183,7 +199,8 @@ export default function CaptureBar({
   const toggle = useCallback(
     async (speaker: Speaker) => {
       const was = active;
-      stopAll();
+      // Switching speaker: what was heard so far is kept, and the microphone stays open.
+      stopAll(was !== null && was !== speaker);
       if (was === speaker) return;
       try {
         await captureMic(speaker);
@@ -275,7 +292,7 @@ export default function CaptureBar({
               <Meter label="Patient" level={levels.patient} />
             </div>
           </div>
-          <button className="btn-outline" onClick={stopAll}>
+          <button className="btn-outline" onClick={() => stopAll()}>
             <Square size={14} /> Stop
           </button>
         </div>
@@ -284,6 +301,7 @@ export default function CaptureBar({
           <SpeakButton
             who="patient"
             active={active === "patient"}
+            ready={listening === "patient"}
             level={levels.patient}
             disabled={disabled || patientKind === "none"}
             onClick={() => void toggle("patient")}
@@ -294,6 +312,7 @@ export default function CaptureBar({
           <SpeakButton
             who="doctor"
             active={active === "doctor"}
+            ready={listening === "doctor"}
             level={levels.doctor}
             disabled={disabled || doctorKind === "none"}
             onClick={() => void toggle("doctor")}
@@ -398,6 +417,8 @@ export default function CaptureBar({
 function SpeakButton(props: {
   who: Speaker;
   active: boolean;
+  /** Words spoken now are heard. */
+  ready: boolean;
   level: number;
   disabled: boolean;
   onClick: () => void;
@@ -428,7 +449,11 @@ function SpeakButton(props: {
       </span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-semibold">
-          {props.active ? "Listening… tap to stop" : props.title}
+          {props.active
+            ? props.ready
+              ? "Listening… tap to stop"
+              : "Starting… one moment"
+            : props.title}
         </span>
         <span
           className={`block text-[11px] ${props.active ? "text-white/80" : "text-muted"}`}

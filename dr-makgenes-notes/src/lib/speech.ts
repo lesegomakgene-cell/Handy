@@ -29,6 +29,7 @@ interface SpeechRecognitionLike extends EventTarget {
     | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
+  onstart?: (() => void) | null;
 }
 
 function recognitionCtor(): (new () => SpeechRecognitionLike) | null {
@@ -46,11 +47,15 @@ export interface LiveRecognizerEvents {
   onInterim(text: string): void;
   onFinal(text: string): void;
   onError(message: string, code?: string): void;
+  /** The recogniser is listening: words spoken from now on are heard. */
+  onReady?(): void;
 }
 
 export class LiveRecognizer {
   private rec: SpeechRecognitionLike | null = null;
   private wanted = false;
+  /** Words heard but not yet final: kept if the doctor switches speaker mid-sentence. */
+  private interim = "";
 
   constructor(
     private readonly bcp47: string,
@@ -77,8 +82,10 @@ export class LiveRecognizer {
         if (r.isFinal) this.events.onFinal(r[0].transcript.trim());
         else interim += r[0].transcript;
       }
-      this.events.onInterim(interim.trim());
+      this.interim = interim.trim();
+      this.events.onInterim(this.interim);
     };
+    rec.onstart = () => this.events.onReady?.();
     rec.onerror = (e) => {
       if (e.error === "no-speech" || e.error === "aborted") return;
       this.wanted = false;
@@ -115,6 +122,26 @@ export class LiveRecognizer {
     this.rec?.stop();
     this.rec = null;
   }
+
+  /**
+   * Ends at once, keeping what was heard. Used when the speaker changes: the
+   * next speaker's recogniser must start immediately, and Chrome would drop
+   * this one's unfinished words when the next one starts.
+   */
+  finish() {
+    this.wanted = false;
+    const rec = this.rec;
+    this.rec = null;
+    if (!rec) return;
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+    rec.onstart = null;
+    const pending = this.interim;
+    this.interim = "";
+    rec.abort();
+    if (pending) this.events.onFinal(pending);
+  }
 }
 
 // ------------------------------------------------------------------ recording by utterance
@@ -148,13 +175,27 @@ function pickMime(): string {
   return "";
 }
 
+interface Segment {
+  rec: MediaRecorder;
+  chunks: Blob[];
+  keep: boolean;
+  /** From the first speech to the cut. */
+  voicedMs: number;
+}
+
+/**
+ * Records all the time while it runs, so no word is clipped: each recording
+ * starts the moment the last one ends (or when listening starts), and is cut
+ * at the pause after speech. Recordings with no speech in them are dropped.
+ */
 export class SegmentRecorder {
   private ctx: AudioContext | null = null;
-  private recorder: MediaRecorder | null = null;
-  private chunks: Blob[] = [];
+  private segment: Segment | null = null;
   private raf = 0;
   private speaking = false;
+  private heardVoice = false;
   private lastVoice = 0;
+  private firstVoice = 0;
   private segStart = 0;
   private noiseFloor = 0.01;
   private stopped = false;
@@ -173,6 +214,7 @@ export class SegmentRecorder {
     const buf = new Float32Array(analyser.fftSize);
     const silenceMs = this.opts.silenceMs ?? 900;
     const maxMs = this.opts.maxMs ?? 25_000;
+    this.open(performance.now());
 
     const tick = () => {
       if (this.stopped) return;
@@ -187,54 +229,70 @@ export class SegmentRecorder {
       const isVoice = rms > Math.max(0.015, this.noiseFloor * 3);
       if (isVoice) {
         this.lastVoice = now;
-        if (!this.speaking) this.begin(now);
+        if (!this.speaking) {
+          this.speaking = true;
+          if (!this.heardVoice) this.firstVoice = now;
+          this.heardVoice = true;
+          this.opts.onSpeaking?.(true);
+        }
       } else if (this.speaking && now - this.lastVoice > silenceMs) {
-        this.end(now);
+        this.speaking = false;
+        this.opts.onSpeaking?.(false);
+        this.cut(now);
+      } else if (!this.heardVoice && now - this.segStart > 6_000) {
+        // Long silence: start afresh so recordings don't carry it.
+        this.cut(now);
       }
-      if (this.speaking && now - this.segStart > maxMs) {
-        this.end(now);
-      }
+      if (this.heardVoice && now - this.segStart > maxMs) this.cut(now);
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
   }
 
-  private begin(now: number) {
-    this.speaking = true;
+  /** Ends the current recording (kept only if it has speech) and starts the next at once. */
+  private cut(now: number) {
+    this.close(now);
+    if (!this.stopped) this.open(now);
+  }
+
+  private open(now: number) {
     this.segStart = now;
-    this.chunks = [];
+    this.heardVoice = false;
     const mime = pickMime();
     const rec = new MediaRecorder(
       this.stream,
       mime ? { mimeType: mime } : undefined,
     );
-    const started = now;
-    rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
+    const seg: Segment = { rec, chunks: [], keep: false, voicedMs: 0 };
+    rec.ondataavailable = (e) => e.data.size && seg.chunks.push(e.data);
+    // What a recording holds is settled in close(), before it stops.
     rec.onstop = () => {
-      const duration = performance.now() - started;
-      // Ignore coughs and clicks.
-      if (duration > 600 && this.chunks.length)
+      if (seg.keep && seg.chunks.length)
         this.opts.onSegment(
-          new Blob(this.chunks, { type: rec.mimeType }),
-          duration,
+          new Blob(seg.chunks, { type: rec.mimeType }),
+          seg.voicedMs,
         );
     };
     rec.start();
-    this.recorder = rec;
-    this.opts.onSpeaking?.(true);
+    this.segment = seg;
   }
 
-  private end(_now: number) {
-    this.speaking = false;
-    if (this.recorder?.state === "recording") this.recorder.stop();
-    this.recorder = null;
-    this.opts.onSpeaking?.(false);
+  private close(now: number) {
+    const seg = this.segment;
+    this.segment = null;
+    if (!seg) return;
+    seg.voicedMs = this.heardVoice ? now - this.firstVoice : 0;
+    // Ignore coughs and clicks.
+    seg.keep = this.heardVoice && seg.voicedMs > 400;
+    if (seg.rec.state === "recording") seg.rec.stop();
   }
 
   stop() {
     this.stopped = true;
     cancelAnimationFrame(this.raf);
-    if (this.speaking) this.end(performance.now());
+    if (this.speaking) this.opts.onSpeaking?.(false);
+    this.speaking = false;
+    this.close(performance.now());
     this.ctx?.close();
     this.ctx = null;
   }
