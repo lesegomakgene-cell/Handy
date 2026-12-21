@@ -13,6 +13,15 @@ During a **live consultation** it:
 
 > It supports the doctor's documentation and interpreting. It does not replace clinical judgment: review every note and every translation that matters for safety.
 
+## On the web
+
+The app is hosted on Vercel (team BSKM Tech, project `dr-makgenes-notes`) at **https://dr-makgenes-notes-bskm-tech.vercel.app**. Any doctor opens that address in Chrome or Edge, enters their own name on the welcome screen and starts working; there is no account to create.
+
+- Each doctor's patients, notes and keys stay in **their own browser** on their own device. Nothing is stored on the server, so doctors never see each other's data. A backup (Settings → Backup) moves records to another device.
+- Each doctor adds **their own** Anthropic key (and, for South African voices, a Microsoft Speech key) in Settings. Without keys the welcome's example consultation, the phrasebook, typing and offline notes still work.
+- The site is marked `noindex` for pre-launch, so search engines leave it out. Remove the `X-Robots-Tag` header in `vercel.json` at launch.
+- To publish a new version, deploy the branch again from Vercel. Open copies update themselves the next time they are opened online.
+
 ## Using it
 
 1. Open the app in **Chrome or Edge** on the laptop you consult from, and install it (the install icon in the address bar) so it opens like a normal program, even offline.
