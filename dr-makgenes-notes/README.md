@@ -15,7 +15,7 @@ During a **live consultation** it:
 
 ## On the web
 
-The app is hosted on Vercel (team BSKM Tech, project `dr-makgenes-notes`) at **https://dr-makgenes-notes-bskm-tech.vercel.app**. Any doctor opens that address in Chrome or Edge, enters their own name on the welcome screen and starts working; there is no account to create.
+The app is hosted on Vercel (team BSKM Tech, project `dr-makgenes-notes`) at **https://dr-makgenes-notes.vercel.app**. Any doctor opens that address in Chrome or Edge, enters their own name on the welcome screen and starts working; there is no account to create.
 
 - Each doctor's patients, notes and keys stay in **their own browser** on their own device. Nothing is stored on the server, so doctors never see each other's data. A backup (Settings → Backup) moves records to another device.
 - Each doctor adds **their own** Anthropic key (and, for South African voices, a Microsoft Speech key) in Settings. Without keys the welcome's example consultation, the phrasebook, typing and offline notes still work.
