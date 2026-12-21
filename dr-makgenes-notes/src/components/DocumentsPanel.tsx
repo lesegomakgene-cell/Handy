@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Copy, FilePlus2, FileText, Printer, Trash2 } from "lucide-react";
 import { useStore } from "../store";
 import type { Consultation, DocumentKind, Settings } from "../lib/types";
-import { newId } from "../lib/types";
+import { newId, signName } from "../lib/types";
 import { documentToText, printText } from "../lib/export";
 
 const KIND_LABEL: Record<DocumentKind, string> = {
@@ -25,9 +25,9 @@ const ASK: Record<Exclude<DocumentKind, "other">, string> = {
 };
 
 function blankTemplate(kind: DocumentKind, s: Settings): string {
-  const sign = `\n\n${s.doctorName}${s.practiceNumber ? `\nPractice no. ${s.practiceNumber}` : ""}${s.hpcsaNumber ? `\nHPCSA ${s.hpcsaNumber}` : ""}`;
+  const sign = `\n\n${signName(s)}${s.practiceNumber ? `\nPractice no. ${s.practiceNumber}` : ""}${s.hpcsaNumber ? `\nHPCSA ${s.hpcsaNumber}` : ""}`;
   if (kind === "sick-note")
-    return `MEDICAL CERTIFICATE\n\nI, ${s.doctorName}, certify that I consulted [patient name] (ID [ID number]) on [date] by telehealth.\n\nIn my opinion the patient is unfit for work from [start date] to [end date] inclusive.${sign}`;
+    return `MEDICAL CERTIFICATE\n\nI, ${signName(s)}, certify that I consulted [patient name] (ID [ID number]) on [date] by telehealth.\n\nIn my opinion the patient is unfit for work from [start date] to [end date] inclusive.${sign}`;
   return sign.trim();
 }
 

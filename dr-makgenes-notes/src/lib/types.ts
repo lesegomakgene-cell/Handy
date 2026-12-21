@@ -8,7 +8,9 @@ export type TranslationSource =
   | "memory"
   | "phrasebook"
   | "same-language"
-  | "manual";
+  | "manual"
+  /** The built-in example consultation. */
+  | "example";
 
 export type UtteranceStatus =
   /** Audio captured, waiting for speech-to-text (offline or in progress). */
@@ -170,7 +172,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  doctorName: "Dr Makgene",
+  doctorName: "",
   practiceName: "",
   practiceNumber: "",
   hpcsaNumber: "",
@@ -228,4 +230,9 @@ export function emptyNote(
 
 export function newId(): string {
   return crypto.randomUUID();
+}
+
+/** The doctor's name for signing, or a blank to fill in when none is set. */
+export function signName(s: Pick<Settings, "doctorName">): string {
+  return s.doctorName.trim() || "[doctor's name]";
 }

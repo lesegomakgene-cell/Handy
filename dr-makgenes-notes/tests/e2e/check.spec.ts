@@ -1,3 +1,4 @@
+import { openApp } from "./helpers";
 import { expect, test } from "@playwright/test";
 import { mockClaude } from "./mockClaude";
 
@@ -17,7 +18,7 @@ test("check page runs the AI and the microphone for real and lists each language
   page,
 }) => {
   await mockClaude(page);
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByTestId("anthropic-key").fill("sk-ant-test");
   await page.getByRole("button", { name: "Check", exact: true }).click();
@@ -79,7 +80,7 @@ test("reads the doctor's words aloud with Google's voice when the laptop has non
       r.fulfill({ json: { audioContent: SILENT_WAV } });
     },
   );
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByTestId("anthropic-key").fill("sk-ant-test");
   await page.locator("#gkey").fill("AIza-test");
@@ -170,7 +171,7 @@ test("connects Botlhale and reads every South African language it can", async ({
     });
   });
 
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByTestId("anthropic-key").fill("sk-ant-test");
   const box = page.getByTestId("botlhale");
@@ -268,7 +269,7 @@ test("reads the doctor's words with Microsoft's South African voices", async ({
     },
   );
 
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByTestId("anthropic-key").fill("sk-ant-test");
   const box = page.getByTestId("azure");

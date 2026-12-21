@@ -10,6 +10,8 @@ import {
   X,
 } from "lucide-react";
 import { useStore } from "./store";
+import { APP_NAME } from "./lib/brand";
+import Welcome from "./components/Welcome";
 import Home from "./components/Home";
 import Consult from "./components/Consult";
 import SettingsPage from "./components/SettingsPage";
@@ -20,6 +22,7 @@ import CheckPage from "./components/CheckPage";
 export default function App() {
   const {
     ready,
+    firstRun,
     locked,
     view,
     online,
@@ -66,6 +69,7 @@ export default function App() {
       <div className="grid h-full place-items-center text-muted">Loading…</div>
     );
   if (locked) return <LockScreen />;
+  if (firstRun) return <Welcome />;
 
   const nav = (
     name: "home" | "phrasebook" | "settings" | "check",
@@ -76,6 +80,8 @@ export default function App() {
       className={`btn-ghost ${view.name === name ? "bg-black/5" : ""}`}
       onClick={() => go({ name } as never)}
       aria-current={view.name === name ? "page" : undefined}
+      aria-label={label}
+      title={label}
     >
       <Icon size={16} />
       <span className="hidden sm:inline">{label}</span>
@@ -88,10 +94,11 @@ export default function App() {
         <button
           className="mr-2 flex items-center gap-2"
           onClick={() => go({ name: "home" })}
+          aria-label={`${APP_NAME}: home`}
         >
           <img src="./icon.svg" alt="" className="h-7 w-7" />
-          <span className="font-serif text-lg font-semibold tracking-tight text-brand">
-            Dr Makgene's Notes
+          <span className="hidden whitespace-nowrap font-serif text-lg font-semibold tracking-tight text-brand sm:inline">
+            {APP_NAME}
           </span>
         </button>
         <nav className="flex gap-1">

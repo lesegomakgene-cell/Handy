@@ -1,3 +1,4 @@
+import { openApp } from "./helpers";
 import { expect, test } from "@playwright/test";
 import { AI_NOTE, mockClaude } from "./mockClaude";
 
@@ -17,7 +18,7 @@ test("keeps interpreting, writing notes and assisting when the API rejects optio
             ? "tools.0.strict: not supported"
             : null,
   });
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByTestId("anthropic-key").fill("sk-ant-test");
   await page

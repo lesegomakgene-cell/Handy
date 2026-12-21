@@ -26,6 +26,7 @@ const SOURCE_LABEL: Record<TranslationSource, string> = {
   phrasebook: "Phrasebook",
   "same-language": "Same language",
   manual: "Corrected by you",
+  example: "Example",
 };
 
 export default function Conversation({

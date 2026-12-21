@@ -1,3 +1,4 @@
+import { openApp, showConversation } from "./helpers";
 import { expect, test } from "@playwright/test";
 import { mockClaude } from "./mockClaude";
 
@@ -6,7 +7,7 @@ test("works offline: loads with no network, phrasebook, queued translation, offl
   context,
 }) => {
   await mockClaude(page);
-  await page.goto("/");
+  await openApp(page);
   // Let the service worker install and cache the app.
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -36,6 +37,7 @@ test("works offline: loads with no network, phrasebook, queued translation, offl
   ).toHaveText("Go bohloko kae?");
 
   // The patient's answer waits for the internet; the note keeps building.
+  await showConversation(page);
   await page.getByRole("radio", { name: "Patient", exact: true }).click();
   await page
     .getByTestId("typed-input")

@@ -160,7 +160,7 @@ export default function NotePanel({ c }: { c: Consultation }) {
           {busy
             ? "The AI is writing the note…"
             : live
-              ? `Live draft: updates as you talk${online ? "" : " (offline engine)"}. ${draft.untranslatedPatientLines ? `${draft.untranslatedPatientLines} patient line(s) wait for translation. ` : ""}Edit any field to keep it.`
+              ? `${c.status === "completed" ? "Draft from the conversation" : `Live draft: updates as you talk${online ? "" : " (offline engine)"}`}. ${draft.untranslatedPatientLines ? `${draft.untranslatedPatientLines} patient line(s) wait for translation. ` : ""}Edit any field to keep it.`
               : note.generatedBy === "ai"
                 ? `Written by AI at ${new Date(note.generatedAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}${note.edited ? ", edited by you" : ""}. Review before signing.`
                 : "Edited by you."}

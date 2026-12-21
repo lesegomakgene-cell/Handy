@@ -1,4 +1,5 @@
 import { lang } from "./languages";
+import { APP_NAME } from "./brand";
 import type {
   ClinicalNote,
   Consultation,
@@ -6,6 +7,7 @@ import type {
   Settings,
 } from "./types";
 import { transcriptFor } from "./ai";
+import { signName } from "./types";
 
 function list(items: string[]): string {
   return items.length
@@ -65,8 +67,8 @@ export function noteToText(
   return [
     `CLINICAL NOTE (telehealth consultation)`,
     `${patientLine(c)}`,
-    `Date: ${when} · Language: ${lang(c.patientLang).name}${c.patientLang !== "en" ? " (interpreted by Dr Makgene's Notes)" : ""}`,
-    `Doctor: ${s.doctorName}${s.practiceNumber ? ` · Pr. no. ${s.practiceNumber}` : ""}${s.hpcsaNumber ? ` · HPCSA ${s.hpcsaNumber}` : ""}`,
+    `Date: ${when} · Language: ${lang(c.patientLang).name}${c.patientLang !== "en" ? ` (interpreted by ${APP_NAME})` : ""}`,
+    `Doctor: ${signName(s)}${s.practiceNumber ? ` · Pr. no. ${s.practiceNumber}` : ""}${s.hpcsaNumber ? ` · HPCSA ${s.hpcsaNumber}` : ""}`,
     "",
     section("S: Presenting complaint", note.chiefComplaint),
     section("History of presenting illness", note.historyOfPresentingIllness),
@@ -150,7 +152,7 @@ export function printText(title: string, text: string, s: Settings) {
 <style>body{font:14px/1.55 Georgia,"Times New Roman",serif;color:#111;max-width:720px;margin:40px auto;padding:0 24px}
 header{border-bottom:2px solid #0f5c4d;padding-bottom:8px;margin-bottom:24px;font:600 13px system-ui,sans-serif;color:#0f5c4d}
 pre{white-space:pre-wrap;font:inherit}footer{margin-top:48px;font:12px system-ui,sans-serif;color:#666}</style></head>
-<body><header>${escapeHtml(header || "Dr Makgene's Notes")}</header><pre>${escapeHtml(text)}</pre>
+<body><header>${escapeHtml(header || APP_NAME)}</header><pre>${escapeHtml(text)}</pre>
 <footer>Signature: ______________________ &nbsp; Date: ${new Date().toLocaleDateString("en-ZA")}</footer></body></html>`);
   w.document.close();
   w.focus();

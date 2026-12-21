@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Stethoscope, User } from "lucide-react";
 import { CAPTION_CHANNEL, type CaptionMessage } from "../store";
 import { lang, type LangCode } from "../lib/languages";
+import { APP_NAME } from "../lib/brand";
 
 interface Caption {
   speaker: "doctor" | "patient";
@@ -20,7 +21,7 @@ export default function PatientScreen() {
   const [captions, setCaptions] = useState<Caption[]>([]);
 
   useEffect(() => {
-    document.title = "Patient screen · Dr Makgene's Notes";
+    document.title = `Patient screen · ${APP_NAME}`;
     const ch = new BroadcastChannel(CAPTION_CHANNEL);
     ch.onmessage = (e: MessageEvent<CaptionMessage>) => {
       const m = e.data;

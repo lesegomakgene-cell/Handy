@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import { useStore } from "../store";
+import { APP_NAME } from "../lib/brand";
 
 export default function LockScreen() {
   const unlock = useStore((s) => s.unlock);
@@ -28,7 +29,7 @@ export default function LockScreen() {
       >
         <img src="./icon.svg" alt="" className="mx-auto mb-4 h-14 w-14" />
         <h1 className="font-serif text-2xl font-semibold text-brand">
-          Dr Makgene's Notes
+          {APP_NAME}
         </h1>
         <p className="mt-1 mb-6 text-sm text-muted">
           Patient records on this device are encrypted. Enter your PIN.

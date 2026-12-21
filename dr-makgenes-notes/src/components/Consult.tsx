@@ -26,7 +26,7 @@ export default function Consult({ id }: { id: string }) {
   const { consultations, go, endConsultation, updateConsultation, settings } =
     useStore();
   const c = consultations[id];
-  const [tab, setTab] = useState<Tab>("note");
+  const [tab, setTab] = useState<Tab>("conversation");
   const [interim, setInterim] = useState<{
     speaker: Speaker;
     text: string;
@@ -124,8 +124,10 @@ export default function Consult({ id }: { id: string }) {
         >
           <ArrowLeft size={18} />
         </button>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{patientLine(c)}</p>
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="truncate text-sm font-semibold" title={patientLine(c)}>
+            {patientLine(c)}
+          </p>
           <p className="text-xs text-muted">
             {c.reason && `${c.reason} · `}
             {active ? (
@@ -161,6 +163,7 @@ export default function Consult({ id }: { id: string }) {
             <button
               className="btn-outline"
               onClick={openPatientScreen}
+              aria-label="Patient screen"
               title="Big captions in the patient's language: share this window in the video call"
             >
               <MonitorPlay size={16} />{" "}

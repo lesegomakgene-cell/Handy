@@ -1,4 +1,4 @@
-/* Dr Makgene's Notes — offline service worker (generated at build). */
+/* Offline service worker (generated at build). */
 const VERSION = "__VERSION__";
 const CACHE = `dmn-${VERSION}`;
 const PRECACHE = __PRECACHE__;
@@ -38,8 +38,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("./index.html", copy));
+          // Keep only a good page: an error page must not replace the offline copy.
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put("./index.html", copy));
+          }
           return res;
         })
         .catch(() => caches.match("./index.html")),

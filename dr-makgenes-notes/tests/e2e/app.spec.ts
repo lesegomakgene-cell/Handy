@@ -1,3 +1,4 @@
+import { openApp } from "./helpers";
 import { expect, test, type Page } from "@playwright/test";
 import { mockClaude, AI_NOTE } from "./mockClaude";
 
@@ -7,7 +8,7 @@ test.use({ serviceWorkers: "block" });
 
 async function setup(page: Page) {
   const log = await mockClaude(page);
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByTestId("anthropic-key").fill("sk-ant-test");
   await page.getByLabel("Name as signed").fill("Dr N. Makgene");
@@ -77,6 +78,7 @@ test("two-way interpreting, live note, AI note, assistant and patient screen", a
   ).toContainText("paracetamol");
 
   // The live draft built itself from the conversation.
+  await page.getByRole("tab", { name: "Note" }).click();
   const note = page.getByTestId("note");
   await expect(note.getByLabel("Presenting complaint")).toHaveValue(
     /Headache, fever, cough for 1 day/,
@@ -188,4 +190,23 @@ test("phone call: speakerphone hint, no patient screen, WhatsApp and SMS ready t
   // Headless Chromium has no isiZulu voice: the doctor is told once to send it instead.
   await expect(page.getByText(/no isiZulu voice/)).toBeVisible();
   await page.screenshot({ path: "test-results/phone-call.png" });
+});
+
+test("a new doctor is welcomed and can look around an example consultation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Your name as you sign").fill("Dr N. Dlamini");
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByText("Sample patient (example)").first().click();
+  await expect(
+    page.getByText("Sawubona. Yini ekulethe namuhla?"),
+  ).toBeVisible();
+  await expect(page.getByText(/headache/i).first()).toBeVisible();
+  // The doctor's own name is used, never a built-in one.
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByLabel("Name as signed")).toHaveValue("Dr N. Dlamini");
+  // The welcome doesn't come back.
+  await page.reload();
+  await expect(page.getByTestId("welcome")).toHaveCount(0);
 });

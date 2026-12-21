@@ -16,6 +16,7 @@ import type {
   Utterance,
 } from "./lib/types";
 import { DEFAULT_SETTINGS, newId } from "./lib/types";
+import { sampleConsultation } from "./lib/sample";
 import {
   STARTER_PHRASES,
   memoryKey,
@@ -98,6 +99,10 @@ interface State {
   setOnline(online: boolean): void;
 
   saveSettings(patch: Partial<Settings>): Promise<void>;
+  /** True on a device that has never been set up: shows the welcome. */
+  firstRun: boolean;
+  /** Saves the doctor's details from the welcome, optionally with an example consultation. */
+  finishWelcome(patch: Partial<Settings>, withSample: boolean): Promise<void>;
 
   startConsultation(
     patient: Patient,
@@ -181,6 +186,7 @@ export const useStore = create<State>((set, get) => {
     set({
       settings,
       consultations,
+      firstRun: !stored && list.length === 0,
       phrases: [...byId.values()],
       ready: true,
       locked: false,
@@ -412,6 +418,7 @@ export const useStore = create<State>((set, get) => {
 
   return {
     ready: false,
+    firstRun: false,
     locked: false,
     hasPin: false,
     online: typeof navigator === "undefined" ? true : navigator.onLine,
@@ -482,6 +489,7 @@ export const useStore = create<State>((set, get) => {
         phrases: STARTER_PHRASES,
         hasPin: false,
         locked: false,
+        firstRun: true,
         view: { name: "home" },
       });
     },
@@ -513,6 +521,16 @@ export const useStore = create<State>((set, get) => {
       const settings = { ...get().settings, ...patch };
       set({ settings });
       await db.put("kv", "settings", settings);
+    },
+
+    async finishWelcome(patch, withSample) {
+      await get().saveSettings(patch);
+      if (withSample) {
+        const c = sampleConsultation();
+        set({ consultations: { ...get().consultations, [c.id]: c } });
+        persist(c.id);
+      }
+      set({ firstRun: false });
     },
 
     startConsultation(patient, patientLang, reason, channel) {
