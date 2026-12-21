@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useStore } from "../store";
 import { APP_NAME } from "../lib/brand";
+import { HOSTED } from "../lib/hosted";
 import { LANGUAGES, type LangCode } from "../lib/languages";
 
 /** First visit on a device: who the doctor is, then straight to work. */
@@ -108,8 +109,9 @@ export default function Welcome() {
           Start <ArrowRight size={16} />
         </button>
         <p className="mt-4 text-xs text-muted">
-          You can add the AI and voice keys afterwards in Settings. Without them
-          you still get the phrasebook, typing and offline notes.
+          {settings.anthropicApiKey === HOSTED
+            ? "The AI interpreter and notes are ready: there is nothing else to set up."
+            : "You can add the AI and voice keys afterwards in Settings. Without them you still get the phrasebook, typing and offline notes."}
         </p>
       </form>
     </div>

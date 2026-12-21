@@ -1,3 +1,4 @@
+import { googleUrl } from "./hosted";
 /**
  * Optional cloud engines: Google Cloud Speech-to-Text and Translation (one API
  * key, both covering all 11 languages), and any OpenAI-compatible
@@ -18,19 +19,16 @@ export async function googleTranslate(
     throw new Error(
       "Add a Google Cloud API key in Settings to use Google Translate.",
     );
-  const res = await fetch(
-    `https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(s.googleApiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        q: text,
-        source: engineCode(from, "googleTranslate", s.langOverrides),
-        target: engineCode(to, "googleTranslate", s.langOverrides),
-        format: "text",
-      }),
-    },
-  );
+  const res = await fetch(googleUrl("translate", s.googleApiKey), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      q: text,
+      source: engineCode(from, "googleTranslate", s.langOverrides),
+      target: engineCode(to, "googleTranslate", s.langOverrides),
+      format: "text",
+    }),
+  });
   const json = await res.json();
   if (!res.ok)
     throw new Error(
@@ -80,23 +78,20 @@ export async function googleTranscribe(
       );
   let lastMsg = "";
   for (const at of attempts) {
-    const res = await fetch(
-      `https://speech.googleapis.com/v1/speech:recognize?key=${encodeURIComponent(s.googleApiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          config: {
-            encoding: "WEBM_OPUS",
-            sampleRateHertz: 48000,
-            languageCode: at.code,
-            ...(at.alt ? { alternativeLanguageCodes: [english] } : {}),
-            enableAutomaticPunctuation: true,
-          },
-          audio: { content },
-        }),
-      },
-    );
+    const res = await fetch(googleUrl("speech", s.googleApiKey), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        config: {
+          encoding: "WEBM_OPUS",
+          sampleRateHertz: 48000,
+          languageCode: at.code,
+          ...(at.alt ? { alternativeLanguageCodes: [english] } : {}),
+          enableAutomaticPunctuation: true,
+        },
+        audio: { content },
+      }),
+    });
     const json = await res.json().catch(() => ({}));
     if (res.ok) {
       acceptedSttCode.set(code, at);

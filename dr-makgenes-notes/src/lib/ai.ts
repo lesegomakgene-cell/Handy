@@ -18,6 +18,7 @@ import type {
   Utterance,
 } from "./types";
 import { emptyNote, newId } from "./types";
+import { HOSTED, hostedUrl } from "./hosted";
 
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
@@ -28,8 +29,11 @@ function client(s: Settings): Anthropic {
     throw new AiUnavailable(
       "Add your Anthropic API key in Settings to use the AI.",
     );
+  const hosted = s.anthropicApiKey === HOSTED;
   return new Anthropic({
     apiKey: s.anthropicApiKey,
+    // The practice's key: requests go through the website, which adds it.
+    ...(hosted ? { baseURL: hostedUrl("anthropic") } : {}),
     dangerouslyAllowBrowser: true,
     maxRetries: 2,
   });

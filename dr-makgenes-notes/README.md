@@ -15,17 +15,28 @@ During a **live consultation** it:
 
 ## On the web
 
-The app is hosted on Vercel (team BSKM Tech, project `dr-makgenes-notes`) at **https://dr-makgenes-notes.vercel.app**. Any doctor opens that address in Chrome or Edge, enters their own name on the welcome screen and starts working; there is no account to create.
+The app lives at **https://dr-makgenes-notes.vercel.app** (Vercel team BSKM Tech, project `dr-makgenes-notes`). A doctor opens that address in Chrome or Edge on a laptop or phone, types their name on the welcome screen and starts consulting. There is no account to create and nothing to install.
 
-- Each doctor's patients, notes and keys stay in **their own browser** on their own device. Nothing is stored on the server, so doctors never see each other's data. A backup (Settings → Backup) moves records to another device.
-- Each doctor adds **their own** Anthropic key (and, for South African voices, a Microsoft Speech key) in Settings. Without keys the welcome's example consultation, the phrasebook, typing and offline notes still work.
-- The site is marked `noindex` for pre-launch, so search engines leave it out. Remove the `X-Robots-Tag` header in `vercel.json` at launch.
-- To publish a new version, deploy the branch again from Vercel. Open copies update themselves the next time they are opened online.
+- **No keys for doctors.** The practice's keys are kept once on Vercel (Project → Settings → Environment Variables) and the website adds them to each request, so the AI, the South African voices and Google speech work for every doctor straight away:
+
+  | Variable              | What it turns on                                                                              |
+  | --------------------- | --------------------------------------------------------------------------------------------- |
+  | `ANTHROPIC_API_KEY`   | Interpreting, notes, assistant                                                                |
+  | `AZURE_SPEECH_KEY`    | South African voices (Microsoft)                                                              |
+  | `AZURE_SPEECH_REGION` | The Speech resource's region (default `southafricanorth`)                                     |
+  | `GOOGLE_API_KEY`      | Listening in isiXhosa, Sesotho and the other languages Chrome can't hear, and Google's voices |
+
+  After adding or changing one, redeploy (Deployments → ⋯ → Redeploy). A doctor can still enter their own key in Settings ("Use my own key"), which then takes precedence.
+
+- **Data stays with each doctor.** Patients and notes are kept in each doctor's own browser. The website only passes AI and speech requests on; it stores nothing, so doctors never see each other's records. The patient's name and ID are never sent.
+- **Cost.** Every doctor's use is billed to the practice's keys. The services only answer the app's own pages, but set a monthly spend limit with Anthropic, Microsoft and Google as the backstop.
+- **Pre-launch.** The site is marked `noindex`, so search engines leave it out. Remove the `X-Robots-Tag` header in `vercel.json` at launch.
+- **Updates.** Deploy the branch again on Vercel. Open copies update themselves the next time they are opened online.
 
 ## Using it
 
 1. Open the app in **Chrome or Edge** on the laptop you consult from, and install it (the install icon in the address bar) so it opens like a normal program, even offline.
-2. **Settings** → enter your name, practice number and HPCSA number, and your **Anthropic API key** (create one at console.anthropic.com → API keys). Set a **PIN** to encrypt patient records on the device.
+2. The welcome asks your name; **Settings** takes your practice and HPCSA numbers. Set a **PIN** to encrypt patient records on the device.
 3. **New consultation** → choose _Phone call_ or _Video call_, pick the patient's language → Start.
 4. Talk:
    - **Tap who is speaking**: tap _Patient_ or _Me_ (or press Alt+P / Alt+D) as you take turns; or type.
@@ -35,13 +46,9 @@ The app is hosted on Vercel (team BSKM Tech, project `dr-makgenes-notes`) at **h
 6. Watch the note fill in on the right. **Write note with AI** gives the full note; **End & finish note** finalises it. Copy it into your practice system, or print / save as PDF.
 7. **Documents** and **Assistant** write sick notes, referrals and scripts. Placeholders such as `[patient name]` are filled in on your device when you print or copy.
 
-## Putting it on her laptop
+## Before the first consultation
 
-`bun run package` builds `release/DrMakgenesNotes.zip`: the app, a launcher for Windows (`Start Dr Makgene's Notes (Windows).bat`, a small PowerShell web server, nothing to install) and Mac, and `START HERE.txt`, the step-by-step setup guide for the doctor.
-
-The launcher serves the app at `http://localhost:4173`. Chrome treats localhost as secure, so the microphone, installing and offline use all work. Keep that address: the browser stores the records under it. Once opened, the app also opens without the launcher running, from the copy the browser keeps.
-
-Before the first consultation, run **Check** (top bar): real AI calls, the microphone, listening in each language and the read-aloud voices.
+Run **Check** (top bar): real AI calls, the microphone, listening in each language and the read-aloud voices.
 
 ## Consulting by cellphone
 
@@ -71,8 +78,7 @@ Each engine names languages its own way. The codes are in Settings → Speech �
 
 - Everything is stored **only on the device** (IndexedDB). With a PIN, every record is encrypted with AES-256-GCM under a key derived from the PIN (PBKDF2, 310 000 rounds), and the app locks when idle.
 - The patient's **name, ID number and folder number are never sent** to any AI or speech service. The AI sees the conversation and age, sex and language only. The app fills identifiers into documents locally.
-- Text goes from the device straight to the services you set up (Anthropic; Google if enabled), with your own keys. There is no server of ours in between.
-- Your API keys are stored only on the device (encrypted with the PIN). Anyone using this browser profile can use them, so use the PIN and your own device profile.
+- AI and speech requests pass through the website, which adds the practice's keys and keeps nothing. A doctor who enters their own key in Settings talks to the service directly; that key stays on the device, encrypted with the PIN.
 - **Back up** (Settings → Your data) exports a plain JSON file: keep it encrypted. Losing the PIN means losing the data; that is the point of the encryption.
 
 ## Offline, precisely
@@ -97,7 +103,7 @@ bun run build        # type-check and build to dist/ (with the offline service w
 bun run test:e2e     # end-to-end in Chromium, with the Claude API mocked
 ```
 
-The app is static files: host `dist/` on any HTTPS host (GitHub Pages, Netlify, Cloudflare Pages, an internal server). Microphone, screen sharing and the service worker need HTTPS (or localhost).
+The app is a static site plus three small functions in `api/` that hold the practice's keys (Vercel). Anywhere else, `dist/` still runs as plain static files, with each doctor's own keys. Microphone, screen sharing and the service worker need HTTPS (or localhost).
 
 **Layout**
 

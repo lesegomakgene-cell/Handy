@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Download, KeyRound, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useStore } from "../store";
+import { HOSTED } from "../lib/hosted";
 import { LANGUAGES, type LangCode } from "../lib/languages";
 import type { Consultation, Settings, SttEngine } from "../lib/types";
 import * as db from "../lib/db";
@@ -159,20 +160,31 @@ export default function SettingsPage() {
             <label className="label" htmlFor="akey">
               Anthropic API key
             </label>
-            <input
-              id="akey"
-              className="input font-mono"
-              type="password"
-              autoComplete="off"
-              placeholder="sk-ant-…"
-              value={settings.anthropicApiKey}
-              onChange={(e) => set("anthropicApiKey", e.target.value.trim())}
-              data-testid="anthropic-key"
-            />
-            <p className="mt-1 text-xs text-muted">
-              Create one at console.anthropic.com → API keys. It is stored only
-              on this device{hasPin ? ", encrypted" : ""}.
-            </p>
+            {settings.anthropicApiKey === HOSTED ? (
+              <Provided
+                what="The AI"
+                onOwn={() => set("anthropicApiKey", "")}
+              />
+            ) : (
+              <>
+                <input
+                  id="akey"
+                  className="input font-mono"
+                  type="password"
+                  autoComplete="off"
+                  placeholder="sk-ant-…"
+                  value={settings.anthropicApiKey}
+                  onChange={(e) =>
+                    set("anthropicApiKey", e.target.value.trim())
+                  }
+                  data-testid="anthropic-key"
+                />
+                <p className="mt-1 text-xs text-muted">
+                  Create one at console.anthropic.com → API keys. It is stored
+                  only on this device{hasPin ? ", encrypted" : ""}.
+                </p>
+              </>
+            )}
           </div>
           <div>
             <label className="label" htmlFor="model">
@@ -263,14 +275,21 @@ export default function SettingsPage() {
             <label className="label" htmlFor="gkey">
               Google Cloud API key (speech-to-text and translation)
             </label>
-            <input
-              id="gkey"
-              className="input font-mono"
-              type="password"
-              autoComplete="off"
-              value={settings.googleApiKey}
-              onChange={(e) => set("googleApiKey", e.target.value.trim())}
-            />
+            {settings.googleApiKey === HOSTED ? (
+              <Provided
+                what="Google speech and translation"
+                onOwn={() => set("googleApiKey", "")}
+              />
+            ) : (
+              <input
+                id="gkey"
+                className="input font-mono"
+                type="password"
+                autoComplete="off"
+                value={settings.googleApiKey}
+                onChange={(e) => set("googleApiKey", e.target.value.trim())}
+              />
+            )}
             <p className="mt-1 text-xs text-muted">
               Optional. Enable "Cloud Speech-to-Text API" and "Cloud Translation
               API" for the key. Also lets the app record while offline and
@@ -773,6 +792,7 @@ function AzureVoices() {
   const { settings, saveSettings } = useStore();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const hosted = settings.azureSpeechKey === HOSTED;
   const test = async () => {
     setBusy(true);
     setMsg(null);
@@ -804,7 +824,17 @@ function AzureVoices() {
         isiXhosa, siSwati, isiNdebele and Sesotho are read with the isiZulu
         voice. Free for about 500,000 characters a month.
       </p>
-      <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-xs text-muted">
+      {hosted && (
+        <div className="mb-2">
+          <Provided
+            what="Microsoft's voices"
+            onOwn={() => void saveSettings({ azureSpeechKey: "" })}
+          />
+        </div>
+      )}
+      <ol
+        className={`mb-2 list-decimal space-y-0.5 pl-5 text-xs text-muted ${hosted ? "hidden" : ""}`}
+      >
         <li>
           At portal.azure.com, sign in (or create a free account), then{" "}
           <b>Create a resource → Speech</b>. Pick region{" "}
@@ -815,32 +845,38 @@ function AzureVoices() {
           <b>KEY 1</b> into the box below.
         </li>
       </ol>
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-        <input
-          className="input font-mono"
-          type="password"
-          autoComplete="off"
-          placeholder="Speech key (KEY 1)"
-          aria-label="Microsoft Speech key"
-          value={settings.azureSpeechKey}
-          onChange={(e) =>
-            void saveSettings({ azureSpeechKey: e.target.value.trim() })
-          }
-        />
-        <input
-          className="input w-auto"
-          list="azure-regions"
-          aria-label="Microsoft Speech region"
-          title="The Location / Region shown on the key's page, without spaces"
-          value={settings.azureSpeechRegion}
-          onChange={(e) =>
-            void saveSettings({
-              azureSpeechRegion: e.target.value
-                .replace(/\s+/g, "")
-                .toLowerCase(),
-            })
-          }
-        />
+      <div
+        className={`grid gap-2 ${hosted ? "" : "sm:grid-cols-[1fr_auto_auto]"}`}
+      >
+        {!hosted && (
+          <input
+            className="input font-mono"
+            type="password"
+            autoComplete="off"
+            placeholder="Speech key (KEY 1)"
+            aria-label="Microsoft Speech key"
+            value={settings.azureSpeechKey}
+            onChange={(e) =>
+              void saveSettings({ azureSpeechKey: e.target.value.trim() })
+            }
+          />
+        )}
+        {!hosted && (
+          <input
+            className="input w-auto"
+            list="azure-regions"
+            aria-label="Microsoft Speech region"
+            title="The Location / Region shown on the key's page, without spaces"
+            value={settings.azureSpeechRegion}
+            onChange={(e) =>
+              void saveSettings({
+                azureSpeechRegion: e.target.value
+                  .replace(/\s+/g, "")
+                  .toLowerCase(),
+              })
+            }
+          />
+        )}
         <datalist id="azure-regions">
           {AZURE_REGIONS.map((r) => (
             <option key={r} value={r} />
@@ -875,6 +911,23 @@ function AzureVoices() {
           {msg.text}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Shown in place of a key the practice provides on the website. */
+function Provided({ what, onOwn }: { what: string; onOwn: () => void }) {
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-soft px-3 py-2 text-sm text-brand"
+      data-testid="provided"
+    >
+      <span className="flex-1">
+        {what} is provided by the practice. Nothing to set up.
+      </span>
+      <button type="button" className="text-xs underline" onClick={onOwn}>
+        Use my own key
+      </button>
     </div>
   );
 }

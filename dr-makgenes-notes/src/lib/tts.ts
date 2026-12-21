@@ -1,3 +1,4 @@
+import { googleUrl } from "./hosted";
 /**
  * Reading the doctor's translated words aloud in the patient's language.
  *
@@ -80,9 +81,7 @@ let voiceList: { key: string; voices: Promise<GoogleVoice[]> } | null = null;
 export function googleVoices(key: string): Promise<GoogleVoice[]> {
   if (voiceList?.key === key) return voiceList.voices;
   const voices = (async () => {
-    const res = await fetch(
-      `https://texttospeech.googleapis.com/v1/voices?key=${encodeURIComponent(key)}`,
-    );
+    const res = await fetch(googleUrl("voices", key));
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(googleTtsError(json, res.statusText));
     return (json.voices ?? []) as GoogleVoice[];
@@ -195,18 +194,15 @@ export async function googleSpeak(
 ): Promise<void> {
   const voice = pickGoogleVoice(await googleVoices(key), code, overrides);
   if (!voice) throw new Error(`Google has no ${lang(code).name} voice.`);
-  const res = await fetch(
-    `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(key)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        input: { text },
-        voice,
-        audioConfig: { audioEncoding: "MP3", speakingRate: 0.92 },
-      }),
-    },
-  );
+  const res = await fetch(googleUrl("tts", key), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      input: { text },
+      voice,
+      audioConfig: { audioEncoding: "MP3", speakingRate: 0.92 },
+    }),
+  });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(googleTtsError(json, res.statusText));
   if (!json.audioContent) throw new Error("Google returned no audio.");

@@ -103,6 +103,8 @@ function sse(
 
 export interface ClaudeLog {
   requests: Record<string, unknown>[];
+  /** Where each call went, and the key it carried. */
+  calls: { url: string; key: string }[];
 }
 
 export interface MockOptions {
@@ -114,8 +116,8 @@ export async function mockClaude(
   page: Page,
   opts: MockOptions = {},
 ): Promise<ClaudeLog> {
-  const log: ClaudeLog = { requests: [] };
-  await page.route("https://api.anthropic.com/**", async (route: Route) => {
+  const log: ClaudeLog = { requests: [], calls: [] };
+  const handler = async (route: Route) => {
     if (route.request().method() === "OPTIONS") {
       await route.fulfill({
         status: 204,
@@ -129,6 +131,17 @@ export async function mockClaude(
     }
     const body = route.request().postDataJSON() as Record<string, any>;
     log.requests.push(body);
+    log.calls.push({
+      url: route.request().url(),
+      // The SDK sends its key either way.
+      key:
+        route.request().headers()["x-api-key"] ??
+        route
+          .request()
+          .headers()
+          ["authorization"]?.replace(/^Bearer /, "") ??
+        "",
+    });
     const rejected = opts.reject?.(body);
     if (rejected) {
       await route.fulfill({
@@ -210,6 +223,9 @@ export async function mockClaude(
       },
       body: payload,
     });
-  });
+  };
+  await page.route("https://api.anthropic.com/**", handler);
+  // The website's hosted Claude, which forwards to the same API.
+  await page.route("**/api/anthropic/**", handler);
   return log;
 }

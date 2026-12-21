@@ -17,6 +17,30 @@ import type {
 } from "./lib/types";
 import { DEFAULT_SETTINGS, newId } from "./lib/types";
 import { sampleConsultation } from "./lib/sample";
+import { fetchHosted, HOSTED, type HostedServices } from "./lib/hosted";
+
+const HOSTED_FIELDS = {
+  claude: "anthropicApiKey",
+  google: "googleApiKey",
+  azure: "azureSpeechKey",
+} as const;
+
+/** Uses the practice's keys wherever the doctor has none of their own. */
+export function withHosted(s: Settings, hosted: HostedServices): Settings {
+  const out = { ...s };
+  for (const [service, field] of Object.entries(HOSTED_FIELDS))
+    if (hosted[service as keyof HostedServices] && !out[field])
+      out[field] = HOSTED;
+  return out;
+}
+
+/** What is saved on the device: never the marker, only the doctor's own keys. */
+export function withoutHosted(s: Settings): Settings {
+  const out = { ...s };
+  for (const field of Object.values(HOSTED_FIELDS))
+    if (out[field] === HOSTED) out[field] = "";
+  return out;
+}
 import {
   STARTER_PHRASES,
   memoryKey,
@@ -176,8 +200,11 @@ function isNetworkError(e: unknown): boolean {
 
 export const useStore = create<State>((set, get) => {
   async function loadAll() {
-    const stored = await db.get<Partial<Settings>>("kv", "settings");
-    const settings = { ...DEFAULT_SETTINGS, ...stored };
+    const [stored, hosted] = await Promise.all([
+      db.get<Partial<Settings>>("kv", "settings"),
+      fetchHosted(),
+    ]);
+    const settings = withHosted({ ...DEFAULT_SETTINGS, ...stored }, hosted);
     const list = await db.all<Consultation>("consultations");
     const consultations = Object.fromEntries(list.map((c) => [c.id, c]));
     const storedPhrases = await db.all<Phrase>("phrases");
@@ -520,7 +547,7 @@ export const useStore = create<State>((set, get) => {
     async saveSettings(patch) {
       const settings = { ...get().settings, ...patch };
       set({ settings });
-      await db.put("kv", "settings", settings);
+      await db.put("kv", "settings", withoutHosted(settings));
     },
 
     async finishWelcome(patch, withSample) {

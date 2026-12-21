@@ -33,6 +33,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   // Only the app itself is cached. API calls (AI, speech, translation) always go to the network.
   if (url.origin !== self.location.origin) return;
+  // The practice's hosted services (AI, speech): always live, never cached.
+  if (url.pathname.includes("/api/")) return;
   if (req.mode === "navigate") {
     // Network first for the page, so updates arrive; cached copy when offline.
     event.respondWith(

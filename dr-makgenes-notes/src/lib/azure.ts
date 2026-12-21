@@ -1,3 +1,4 @@
+import { HOSTED, hostedUrl } from "./hosted";
 /**
  * Microsoft Azure AI Speech: natural isiZulu, Afrikaans and South African
  * English voices. Instant sign-up, with a free monthly allowance.
@@ -35,9 +36,12 @@ export function azureVoices(
   const voices = (async () => {
     let res: Response;
     try {
-      res = await fetch(`${base(region)}/voices/list`, {
-        headers: { "Ocp-Apim-Subscription-Key": key },
-      });
+      res =
+        key === HOSTED
+          ? await fetch(hostedUrl("azure?op=voices"))
+          : await fetch(`${base(region)}/voices/list`, {
+              headers: { "Ocp-Apim-Subscription-Key": key },
+            });
     } catch {
       throw new Error(
         `Can't reach Microsoft's voices in region “${region}”. Check the region in Settings and the internet.`,
@@ -91,15 +95,18 @@ export async function azureSynthesize(
   const ssml =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.Locale}">` +
     `<voice name="${voice.ShortName}"><prosody rate="-8%">${escapeXml(text)}</prosody></voice></speak>`;
-  const res = await fetch(`${base(region)}/v1`, {
-    method: "POST",
-    headers: {
-      "Ocp-Apim-Subscription-Key": key,
-      "Content-Type": "application/ssml+xml",
-      "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+  const res = await fetch(
+    key === HOSTED ? hostedUrl("azure?op=tts") : `${base(region)}/v1`,
+    {
+      method: "POST",
+      headers: {
+        ...(key === HOSTED ? {} : { "Ocp-Apim-Subscription-Key": key }),
+        "Content-Type": "application/ssml+xml",
+        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+      },
+      body: ssml,
     },
-    body: ssml,
-  });
+  );
   if (!res.ok) throw new Error(azureError(res.status, await res.text()));
   const blob = await res.blob();
   if (!blob.size) throw new Error("Microsoft returned no audio.");

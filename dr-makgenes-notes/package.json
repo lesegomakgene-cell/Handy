@@ -9,7 +9,6 @@
     "preview": "vite preview --port 4173",
     "test": "vitest run --exclude \"**/live.test.ts\"",
     "test:e2e": "playwright test --trace off",
-    "package": "bash scripts/package.sh",
     "test:live": "vitest run live"
   },
   "dependencies": {
