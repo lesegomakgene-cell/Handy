@@ -1,4 +1,4 @@
-import { HOSTED, hostedUrl } from "./hosted";
+import { accountMessage, HOSTED, hostedUrl } from "./hosted";
 /**
  * Microsoft Azure AI Speech: natural isiZulu, Afrikaans and South African
  * English voices. Instant sign-up, with a free monthly allowance.
@@ -17,6 +17,8 @@ const base = (region: string) =>
   `https://${region.trim().toLowerCase()}.tts.speech.microsoft.com/cognitiveservices`;
 
 function azureError(status: number, text: string): string {
+  const account = accountMessage(text);
+  if (account) return account;
   if (status === 401 || status === 403)
     return "Microsoft rejected the Speech key. Check the key and its region in Settings.";
   if (status === 429)

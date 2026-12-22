@@ -1,4 +1,4 @@
-import { googleUrl } from "./hosted";
+import { accountMessage, googleUrl } from "./hosted";
 /**
  * Reading the doctor's translated words aloud in the patient's language.
  *
@@ -103,6 +103,8 @@ function googleTtsError(json: unknown, fallback: string): string {
   const err = (json as { error?: { message?: string; status?: string } })
     ?.error;
   const msg = err?.message ?? fallback;
+  const account = accountMessage(json);
+  if (account) return account;
   if (/has not been used|is disabled|SERVICE_DISABLED/i.test(msg))
     return "Google's Text-to-Speech API is not turned on for this key. In Google Cloud, open APIs & Services → Library, search “Cloud Text-to-Speech API” and click Enable.";
   if (/API key not valid/i.test(msg))

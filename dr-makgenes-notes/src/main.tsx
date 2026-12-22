@@ -3,13 +3,23 @@ import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App";
 import PatientScreen from "./components/PatientScreen";
+import AdminPage from "./components/AdminPage";
+import { installAccountHeaders } from "./lib/hosted";
+
+installAccountHeaders();
 
 const isPatientScreen =
   new URLSearchParams(location.search).get("view") === "patient";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {isPatientScreen ? <PatientScreen /> : <App />}
+    {isPatientScreen ? (
+      <PatientScreen />
+    ) : location.hash === "#admin" ? (
+      <AdminPage />
+    ) : (
+      <App />
+    )}
   </React.StrictMode>,
 );
 

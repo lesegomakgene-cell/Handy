@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import anthropic from "../../api/anthropic";
 import azure from "../../api/azure";
 import config from "../../api/config";
+import account from "../../api/account";
+import admin from "../../api/admin";
 import google from "../../api/google";
 import { withHosted, withoutHosted } from "../../src/store";
 import { DEFAULT_SETTINGS } from "../../src/lib/types";
@@ -37,6 +39,7 @@ describe("the practice's hosted services", () => {
       claude: true,
       google: false,
       azure: false,
+      accounts: false,
     });
     expect(text).not.toContain("sk-secret");
   });
@@ -134,12 +137,153 @@ describe("the practice's hosted services", () => {
 describe("keys on the device", () => {
   it("uses the practice's keys only where the doctor has none, and never saves the marker", () => {
     const mine = { ...DEFAULT_SETTINGS, googleApiKey: "my-google" };
-    const s = withHosted(mine, { claude: true, google: true, azure: false });
+    const s = withHosted(mine, {
+      claude: true,
+      google: true,
+      azure: false,
+      accounts: false,
+    });
     expect(s.anthropicApiKey).toBe(HOSTED);
     expect(s.googleApiKey).toBe("my-google");
     expect(s.azureSpeechKey).toBe("");
     const saved = withoutHosted(s);
     expect(saved.anthropicApiKey).toBe("");
     expect(saved.googleApiKey).toBe("my-google");
+  });
+});
+
+describe("doctor accounts", () => {
+  const ALL = { claude: true, google: true, azure: true, accounts: true };
+
+  function withAccounts() {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-secret");
+    vi.stubEnv("SUPABASE_URL", "https://db.example.co/");
+    vi.stubEnv("SUPABASE_KEY", "sb_publishable_x");
+  }
+
+  /** The accounts database, answering each function with `answers[fn]`. */
+  function database(answers: Record<string, unknown>) {
+    const calls: { fn: string; args: Record<string, unknown> }[] = [];
+    const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.startsWith("https://db.example.co/rest/v1/rpc/")) {
+        const fn = url.split("/").pop()!;
+        expect(new Headers(init.headers).get("apikey")).toBe(
+          "sb_publishable_x",
+        );
+        calls.push({ fn, args: JSON.parse(String(init.body)) });
+        return new Response(JSON.stringify(answers[fn] ?? { ok: true }), {
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("event: message_stop\n\n", {
+        headers: { "content-type": "text/event-stream" },
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    return { calls, fetcher };
+  }
+
+  function claude(headers: Record<string, string>) {
+    return new Request(`${SITE}/api/anthropic/v1/messages`, {
+      method: "POST",
+      headers: { origin: SITE, "content-type": "application/json", ...headers },
+      body: JSON.stringify({
+        model: "claude-opus-5-5",
+        max_tokens: 100,
+        messages: [],
+      }),
+    });
+  }
+
+  it("needs a code, counts the consultation, and stops at the limit", async () => {
+    withAccounts();
+    expect(await (await config()).json()).toMatchObject({ accounts: true });
+
+    const db = database({ dmn_check: { ok: true, reason: "ok" } });
+    const none = await anthropic(claude({}));
+    expect(none.status).toBe(401);
+    expect((await none.json()).error.type).toBe("account");
+
+    const ok = await anthropic(
+      claude({ "x-dmn-code": "ABCDE-12345", "x-dmn-consult": "c1" }),
+    );
+    expect(ok.status).toBe(200);
+    expect(db.calls[0]).toEqual({
+      fn: "dmn_check",
+      args: { p_code: "ABCDE-12345", p_consult: "c1" },
+    });
+
+    database({ dmn_check: { ok: false, reason: "cap", cap: 40 } });
+    const capped = await anthropic(claude({ "x-dmn-code": "ABCDE-12345" }));
+    expect(capped.status).toBe(402);
+    const body = await capped.json();
+    expect(body.error.type).toBe("cap");
+    expect(body.error.message).toContain("40 consultations");
+  });
+
+  it("pauses and unknown codes are refused, and the AI is never called", async () => {
+    withAccounts();
+    const db = database({ dmn_check: { ok: false, reason: "inactive" } });
+    const res = await anthropic(claude({ "x-dmn-code": "X" }));
+    expect(res.status).toBe(401);
+    expect((await res.json()).error.message).toMatch(/paused/);
+    expect(
+      db.fetcher.mock.calls.some(([u]) => String(u).includes("anthropic")),
+    ).toBe(false);
+  });
+
+  it("lets a doctor check their code", async () => {
+    withAccounts();
+    database({ dmn_whoami: { ok: true, name: "Dr A", used: 3, cap: 40 } });
+    const res = await account(post("/api/account", { code: "ABC" }));
+    expect(await res.json()).toEqual({
+      ok: true,
+      name: "Dr A",
+      used: 3,
+      cap: 40,
+    });
+  });
+
+  it("admin needs the password from the environment", async () => {
+    withAccounts();
+    const off = await admin(post("/api/admin", { password: "x", op: "list" }));
+    expect((await off.json()).reason).toBe("off");
+
+    vi.stubEnv("DMN_ADMIN_PASSWORD", "a-long-admin-password");
+    const db = database({
+      dmn_admin_list: { ok: true, month: "2026-12", doctors: [] },
+      dmn_admin_add: { ok: true, id: "1", code: "AAAAA-BBBBB" },
+    });
+    vi.useFakeTimers();
+    const wrongP = admin(post("/api/admin", { password: "guess", op: "list" }));
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    expect((await wrongP).status).toBe(403);
+    expect(db.calls).toHaveLength(0);
+
+    const list = await admin(
+      post("/api/admin", { password: "a-long-admin-password", op: "list" }),
+    );
+    expect(await list.json()).toMatchObject({ ok: true, month: "2026-12" });
+    const added = await admin(
+      post("/api/admin", {
+        password: "a-long-admin-password",
+        op: "add",
+        name: "Dr B",
+        cap: 99999,
+      }),
+    );
+    expect((await added.json()).code).toBe("AAAAA-BBBBB");
+    const add = db.calls.find((c) => c.fn === "dmn_admin_add")!;
+    expect(add.args).toMatchObject({ p_name: "Dr B", p_cap: 10000 });
+    expect(db.calls.map((c) => c.fn)).toContain("dmn_admin_setup");
+  });
+
+  it("the practice's services wait for a code on the device", () => {
+    const none = withHosted(DEFAULT_SETTINGS, ALL);
+    expect(none.anthropicApiKey).toBe("");
+    const withCode = withHosted({ ...DEFAULT_SETTINGS, accessCode: "C" }, ALL);
+    expect(withCode.anthropicApiKey).toBe(HOSTED);
+    expect(withCode.azureSpeechKey).toBe(HOSTED);
   });
 });

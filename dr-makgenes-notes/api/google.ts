@@ -1,4 +1,4 @@
-import { env, json, refuse, relay } from "./_guard";
+import { allowed, env, json, refuse, relay } from "./_guard";
 
 export const config = { runtime: "edge" };
 
@@ -35,6 +35,8 @@ export default async function handler(req: Request): Promise<Response> {
     return json({ error: { message: `Use ${op.method}.` } }, 405);
   const refused = refuse(req, 12_000_000);
   if (refused) return refused;
+  const denied = await allowed(req);
+  if (denied) return denied;
   const upstream = await fetch(`${op.url}?key=${encodeURIComponent(key)}`, {
     method: op.method,
     headers: { "content-type": "application/json" },

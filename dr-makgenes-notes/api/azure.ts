@@ -1,4 +1,4 @@
-import { env, json, refuse, relay } from "./_guard";
+import { allowed, env, json, refuse, relay } from "./_guard";
 
 export const config = { runtime: "edge" };
 
@@ -16,6 +16,8 @@ export default async function handler(req: Request): Promise<Response> {
   const op = new URL(req.url).searchParams.get("op");
   const refused = refuse(req, 200_000);
   if (refused) return refused;
+  const denied = await allowed(req);
+  if (denied) return denied;
   const base = `https://${region}.tts.speech.microsoft.com/cognitiveservices`;
   if (op === "voices" && req.method === "GET")
     return relay(

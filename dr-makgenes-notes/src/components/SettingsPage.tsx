@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { Download, KeyRound, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useStore } from "../store";
-import { HOSTED } from "../lib/hosted";
+import {
+  accountReason,
+  checkAccessCode,
+  HOSTED,
+  type AccountStatus,
+} from "../lib/hosted";
 import { LANGUAGES, type LangCode } from "../lib/languages";
 import type { Consultation, Settings, SttEngine } from "../lib/types";
 import * as db from "../lib/db";
@@ -150,6 +155,8 @@ export default function SettingsPage() {
           </div>
         </div>
       </Section>
+
+      <PracticeAccess />
 
       <Section
         title="AI interpreter and notes (Claude)"
@@ -929,5 +936,76 @@ function Provided({ what, onOwn }: { what: string; onOwn: () => void }) {
         Use my own key
       </button>
     </div>
+  );
+}
+
+/** The doctor's access code: it turns on the practice's AI and voices. */
+function PracticeAccess() {
+  const { settings, saveSettings, hosted } = useStore();
+  const [code, setCode] = useState(settings.accessCode);
+  const [status, setStatus] = useState<AccountStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!hosted.accounts) return null;
+
+  async function check() {
+    setBusy(true);
+    const s = await checkAccessCode(code);
+    setStatus(s);
+    if (s.ok) await saveSettings({ accessCode: code.trim() });
+    setBusy(false);
+  }
+
+  return (
+    <Section
+      title="Practice access"
+      hint="The access code from your practice turns on its AI interpreter, notes and voices. Patients and notes never leave this device; the practice sees only how many consultations you ran."
+    >
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void check();
+        }}
+      >
+        <div className="min-w-0 flex-1 basis-60">
+          <label className="label" htmlFor="access-code">
+            Access code
+          </label>
+          <input
+            id="access-code"
+            className="input font-mono uppercase"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </div>
+        <button className="btn-primary" disabled={busy || !code.trim()}>
+          <KeyRound size={16} /> {busy ? "Checking…" : "Save and check"}
+        </button>
+      </form>
+      <p
+        className={`mt-2 text-sm ${status && !status.ok ? "text-red-700" : "text-muted"}`}
+        role="status"
+        data-testid="access-status"
+      >
+        {status
+          ? status.ok
+            ? `${status.name}: ${status.used} of ${status.cap} consultations used this month.`
+            : accountReason(status)
+          : settings.accessCode
+            ? "Saved. Check it to see this month's use."
+            : "No access code yet."}
+      </p>
+      <a
+        className="mt-3 inline-block text-xs text-muted underline"
+        href="./#admin"
+        target="_blank"
+        rel="noopener"
+      >
+        Practice admin: add doctors and set limits
+      </a>
+    </Section>
   );
 }

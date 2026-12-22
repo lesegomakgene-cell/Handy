@@ -11,12 +11,15 @@ export interface HostedServices {
   claude: boolean;
   google: boolean;
   azure: boolean;
+  /** Doctors need the practice's access code to use these. */
+  accounts: boolean;
 }
 
 export const NO_HOSTED: HostedServices = {
   claude: false,
   google: false,
   azure: false,
+  accounts: false,
 };
 
 const CACHE_KEY = "dmn-hosted";
@@ -69,4 +72,109 @@ export function googleUrl(op: GoogleOp, key: string): string {
   return key === HOSTED
     ? hostedUrl(`google?op=${op}`)
     : `${GOOGLE[op]}?key=${encodeURIComponent(key)}`;
+}
+
+let accessCode = "";
+let activeConsult = "";
+
+/** The doctor's access code, sent with every request to the website. */
+export function setAccessCode(code: string): void {
+  accessCode = code.trim();
+}
+
+/** The consultation now open: the website counts each one once a month. */
+export function setActiveConsult(id: string): void {
+  activeConsult = id;
+}
+
+/**
+ * Adds the access code and the open consultation to this site's own /api/
+ * requests, whichever part of the app makes them. Nothing else is touched.
+ */
+export function installAccountHeaders(): void {
+  if (typeof window === "undefined" || typeof fetch === "undefined") return;
+  const original = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const raw =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    let url: URL;
+    try {
+      url = new URL(raw, location.href);
+    } catch {
+      return original(input, init);
+    }
+    if (
+      url.origin !== location.origin ||
+      !url.pathname.includes("/api/") ||
+      (!accessCode && !activeConsult)
+    )
+      return original(input, init);
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined),
+    );
+    if (accessCode) headers.set("x-dmn-code", accessCode);
+    if (activeConsult) headers.set("x-dmn-consult", activeConsult);
+    return original(input, { ...init, headers });
+  };
+}
+
+/**
+ * The website's own refusal (wrong access code, monthly limit reached), as one
+ * line for the doctor; null for any other error.
+ */
+export function accountMessage(body: unknown): string | null {
+  let parsed = body;
+  if (typeof body === "string") {
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return null;
+    }
+  }
+  const err = (parsed as { error?: { type?: string; message?: string } } | null)
+    ?.error;
+  return err && (err.type === "account" || err.type === "cap") && err.message
+    ? err.message
+    : null;
+}
+
+export interface AccountStatus {
+  ok: boolean;
+  reason?: string;
+  name?: string;
+  used?: number;
+  cap?: number;
+}
+
+/** Checks an access code with the website. */
+export async function checkAccessCode(code: string): Promise<AccountStatus> {
+  try {
+    const res = await fetch(hostedUrl("account"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    return (await res.json()) as AccountStatus;
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+}
+
+/** Why a code was refused, for the doctor. */
+export function accountReason(s: AccountStatus): string {
+  switch (s.reason) {
+    case "inactive":
+      return "The practice has paused this access code.";
+    case "offline":
+    case "unavailable":
+      return "Could not reach the practice to check the code. Try again in a moment.";
+    case "off":
+      return "This website does not use access codes.";
+    default:
+      return "That access code was not recognised. Check it with the practice.";
+  }
 }

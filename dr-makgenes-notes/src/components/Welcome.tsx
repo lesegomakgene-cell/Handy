@@ -2,12 +2,14 @@ import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useStore } from "../store";
 import { APP_NAME } from "../lib/brand";
-import { HOSTED } from "../lib/hosted";
+import { accountReason, checkAccessCode, HOSTED } from "../lib/hosted";
 import { LANGUAGES, type LangCode } from "../lib/languages";
 
 /** First visit on a device: who the doctor is, then straight to work. */
 export default function Welcome() {
-  const { finishWelcome, settings } = useStore();
+  const { finishWelcome, settings, hosted } = useStore();
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState("");
   const [doctorName, setDoctorName] = useState("");
   const [practiceName, setPracticeName] = useState("");
   const [hpcsaNumber, setHpcsa] = useState("");
@@ -23,8 +25,18 @@ export default function Welcome() {
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
+          setCodeError("");
+          if (hosted.accounts && code.trim()) {
+            const status = await checkAccessCode(code);
+            if (!status.ok) {
+              setCodeError(accountReason(status));
+              setBusy(false);
+              return;
+            }
+          }
           await finishWelcome(
             {
+              accessCode: hosted.accounts ? code.trim() : "",
               doctorName: doctorName.trim(),
               practiceName: practiceName.trim(),
               hpcsaNumber: hpcsaNumber.trim(),
@@ -55,6 +67,32 @@ export default function Welcome() {
           onChange={(e) => setDoctorName(e.target.value)}
           required
         />
+        {hosted.accounts && (
+          <>
+            <label className="label" htmlFor="w-code">
+              Access code from your practice
+            </label>
+            <input
+              id="w-code"
+              className="input mb-1 font-mono uppercase"
+              placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+              autoComplete="off"
+              spellCheck={false}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              aria-invalid={!!codeError}
+              aria-describedby="w-code-help"
+            />
+            <p
+              id="w-code-help"
+              className={`mb-3 text-xs ${codeError ? "text-red-700" : "text-muted"}`}
+              role={codeError ? "alert" : undefined}
+            >
+              {codeError ||
+                "It turns on the AI interpreter, notes and voices. Without one you can still use the phrasebook, typing and offline notes."}
+            </p>
+          </>
+        )}
         <label className="label" htmlFor="w-practice">
           Practice name (optional)
         </label>
@@ -109,9 +147,11 @@ export default function Welcome() {
           Start <ArrowRight size={16} />
         </button>
         <p className="mt-4 text-xs text-muted">
-          {settings.anthropicApiKey === HOSTED
-            ? "The AI interpreter and notes are ready: there is nothing else to set up."
-            : "You can add the AI and voice keys afterwards in Settings. Without them you still get the phrasebook, typing and offline notes."}
+          {hosted.accounts
+            ? "Patients and notes stay on this device. The access code only lets the practice count your consultations."
+            : settings.anthropicApiKey === HOSTED
+              ? "The AI interpreter and notes are ready: there is nothing else to set up."
+              : "You can add the AI and voice keys afterwards in Settings. Without them you still get the phrasebook, typing and offline notes."}
         </p>
       </form>
     </div>

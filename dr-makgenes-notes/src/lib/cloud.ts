@@ -1,4 +1,4 @@
-import { googleUrl } from "./hosted";
+import { accountMessage, googleUrl } from "./hosted";
 /**
  * Optional cloud engines: Google Cloud Speech-to-Text and Translation (one API
  * key, both covering all 11 languages), and any OpenAI-compatible
@@ -32,7 +32,8 @@ export async function googleTranslate(
   const json = await res.json();
   if (!res.ok)
     throw new Error(
-      `Google Translate: ${json?.error?.message ?? res.statusText}`,
+      accountMessage(json) ??
+        `Google Translate: ${json?.error?.message ?? res.statusText}`,
     );
   const out: string | undefined = json?.data?.translations?.[0]?.translatedText;
   if (out === undefined) throw new Error("Google Translate returned nothing.");
@@ -102,6 +103,8 @@ export async function googleTranscribe(
         .join(" ")
         .trim();
     }
+    const account = accountMessage(json);
+    if (account) throw new Error(account);
     lastMsg = json?.error?.message ?? res.statusText;
     // Only a rejected language or option is worth another try; a bad key,
     // quota or network problem is the same for every code.

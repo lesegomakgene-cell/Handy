@@ -17,7 +17,13 @@ import type {
 } from "./lib/types";
 import { DEFAULT_SETTINGS, newId } from "./lib/types";
 import { sampleConsultation } from "./lib/sample";
-import { fetchHosted, HOSTED, type HostedServices } from "./lib/hosted";
+import {
+  fetchHosted,
+  HOSTED,
+  NO_HOSTED,
+  setAccessCode,
+  type HostedServices,
+} from "./lib/hosted";
 
 const HOSTED_FIELDS = {
   claude: "anthropicApiKey",
@@ -28,6 +34,8 @@ const HOSTED_FIELDS = {
 /** Uses the practice's keys wherever the doctor has none of their own. */
 export function withHosted(s: Settings, hosted: HostedServices): Settings {
   const out = { ...s };
+  // With doctor accounts, the practice's services need the doctor's code.
+  if (hosted.accounts && !s.accessCode.trim()) return out;
   for (const [service, field] of Object.entries(HOSTED_FIELDS))
     if (hosted[service as keyof HostedServices] && !out[field])
       out[field] = HOSTED;
@@ -125,6 +133,8 @@ interface State {
   saveSettings(patch: Partial<Settings>): Promise<void>;
   /** True on a device that has never been set up: shows the welcome. */
   firstRun: boolean;
+  /** What the website provides (keys, doctor accounts). */
+  hosted: HostedServices;
   /** Saves the doctor's details from the welcome, optionally with an example consultation. */
   finishWelcome(patch: Partial<Settings>, withSample: boolean): Promise<void>;
 
@@ -205,6 +215,7 @@ export const useStore = create<State>((set, get) => {
       fetchHosted(),
     ]);
     const settings = withHosted({ ...DEFAULT_SETTINGS, ...stored }, hosted);
+    setAccessCode(settings.accessCode);
     const list = await db.all<Consultation>("consultations");
     const consultations = Object.fromEntries(list.map((c) => [c.id, c]));
     const storedPhrases = await db.all<Phrase>("phrases");
@@ -214,6 +225,7 @@ export const useStore = create<State>((set, get) => {
       settings,
       consultations,
       firstRun: !stored && list.length === 0,
+      hosted,
       phrases: [...byId.values()],
       ready: true,
       locked: false,
@@ -446,6 +458,7 @@ export const useStore = create<State>((set, get) => {
   return {
     ready: false,
     firstRun: false,
+    hosted: NO_HOSTED,
     locked: false,
     hasPin: false,
     online: typeof navigator === "undefined" ? true : navigator.onLine,
@@ -510,9 +523,11 @@ export const useStore = create<State>((set, get) => {
     async wipe() {
       await db.wipeEverything();
       db.setActiveKey(null);
+      setAccessCode("");
       set({
         consultations: {},
-        settings: DEFAULT_SETTINGS,
+        // The practice's services stay available to the next doctor.
+        settings: withHosted(DEFAULT_SETTINGS, get().hosted),
         phrases: STARTER_PHRASES,
         hasPin: false,
         locked: false,
@@ -545,7 +560,13 @@ export const useStore = create<State>((set, get) => {
     },
 
     async saveSettings(patch) {
-      const settings = { ...get().settings, ...patch };
+      const before = get().settings;
+      let settings = { ...before, ...patch };
+      if (settings.accessCode !== before.accessCode) {
+        setAccessCode(settings.accessCode);
+        // A new code may open (or close) the practice's services.
+        settings = withHosted(withoutHosted(settings), get().hosted);
+      }
       set({ settings });
       await db.put("kv", "settings", withoutHosted(settings));
     },

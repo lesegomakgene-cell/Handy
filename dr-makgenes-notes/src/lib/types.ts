@@ -167,6 +167,8 @@ export interface Settings {
   speakTranslations: boolean;
   /** Refresh the AI note after this many new lines (0 = only on demand / at the end). */
   autoNoteEvery: number;
+  /** The doctor's access code from the practice, for the practice's AI and voices. */
+  accessCode: string;
   /** Lock the app after this many minutes idle (0 = never). Needs a PIN. */
   autoLockMinutes: number;
 }
@@ -195,7 +197,10 @@ export const DEFAULT_SETTINGS: Settings = {
   langOverrides: {},
   cloudSttLangs: ["xh", "st", "tn", "nso", "ts", "ve", "ss", "nr"],
   speakTranslations: true,
-  autoNoteEvery: 6,
+  // The AI note is written at the end (the offline draft fills in live):
+  // rewriting it during the call is most of a consultation's AI cost.
+  autoNoteEvery: 0,
+  accessCode: "",
   autoLockMinutes: 10,
 };
 

@@ -15,19 +15,22 @@ During a **live consultation** it:
 
 ## On the web
 
-The app lives at **https://dr-makgenes-notes.vercel.app** (Vercel team BSKM Tech, project `dr-makgenes-notes`). A doctor opens that address in Chrome or Edge on a laptop or phone, types their name on the welcome screen and starts consulting. There is no account to create and nothing to install.
+The app lives at **https://dr-makgenes-notes.vercel.app** (Vercel team BSKM Tech, project `dr-makgenes-notes`). A doctor opens that address in Chrome or Edge on a laptop or phone, types their name and the access code the practice gave them on the welcome screen, and starts consulting. Nothing to install.
 
 - **No keys for doctors.** The practice's keys are kept once on Vercel (Project → Settings → Environment Variables) and the website adds them to each request, so the AI, the South African voices and Google speech work for every doctor straight away:
 
-  | Variable              | What it turns on                                                                              |
-  | --------------------- | --------------------------------------------------------------------------------------------- |
-  | `ANTHROPIC_API_KEY`   | Interpreting, notes, assistant                                                                |
-  | `AZURE_SPEECH_KEY`    | South African voices (Microsoft)                                                              |
-  | `AZURE_SPEECH_REGION` | The Speech resource's region (default `southafricanorth`)                                     |
-  | `GOOGLE_API_KEY`      | Listening in isiXhosa, Sesotho and the other languages Chrome can't hear, and Google's voices |
+  | Variable                       | What it turns on                                                                              |
+  | ------------------------------ | --------------------------------------------------------------------------------------------- |
+  | `ANTHROPIC_API_KEY`            | Interpreting, notes, assistant                                                                |
+  | `AZURE_SPEECH_KEY`             | South African voices (Microsoft)                                                              |
+  | `AZURE_SPEECH_REGION`          | The Speech resource's region (default `southafricanorth`)                                     |
+  | `GOOGLE_API_KEY`               | Listening in isiXhosa, Sesotho and the other languages Chrome can't hear, and Google's voices |
+  | `DMN_ADMIN_PASSWORD`           | The practice admin page (at least 12 characters)                                              |
+  | `SUPABASE_URL`, `SUPABASE_KEY` | The doctor accounts database (already set; not secrets)                                       |
 
   After adding or changing one, redeploy (Deployments → ⋯ → Redeploy). A doctor can still enter their own key in Settings ("Use my own key"), which then takes precedence.
 
+- **Doctors and billing.** Only doctors with an access code use the practice's keys. Open **https://dr-makgenes-notes.vercel.app/#admin** (or Settings → Practice access → Practice admin), sign in with `DMN_ADMIN_PASSWORD`, add each doctor with a monthly limit of consultations, and send them the code it shows once. The page shows each doctor's consultations this month and last month to bill from; you can raise a limit, pause a doctor or issue a new code. A consultation counts once, however long it runs; one already under way can finish after the limit is reached. The accounts database (Supabase project `dr-makgenes-notes`) holds only doctors, hashed codes and counts, never patient data. The first admin password used is the one it keeps: to change it later, the stored one must be reset in the database.
 - **Data stays with each doctor.** Patients and notes are kept in each doctor's own browser. The website only passes AI and speech requests on; it stores nothing, so doctors never see each other's records. The patient's name and ID are never sent.
 - **Cost.** Every doctor's use is billed to the practice's keys. The services only answer the app's own pages, but set a monthly spend limit with Anthropic, Microsoft and Google as the backstop.
 - **Pre-launch.** The site is marked `noindex`, so search engines leave it out. Remove the `X-Robots-Tag` header in `vercel.json` at launch.

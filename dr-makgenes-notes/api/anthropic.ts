@@ -1,4 +1,4 @@
-import { env, json, refuse, relay } from "./_guard";
+import { allowed, env, json, refuse, relay } from "./_guard";
 
 export const config = { runtime: "edge" };
 
@@ -27,6 +27,8 @@ export default async function handler(req: Request): Promise<Response> {
     return json({ error: { message: "Use POST." } }, 405);
   const refused = refuse(req);
   if (refused) return refused;
+  const denied = await allowed(req);
+  if (denied) return denied;
 
   const text = await req.text();
   let body: { model?: string; max_tokens?: number };

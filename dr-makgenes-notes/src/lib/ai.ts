@@ -18,7 +18,7 @@ import type {
   Utterance,
 } from "./types";
 import { emptyNote, newId } from "./types";
-import { HOSTED, hostedUrl } from "./hosted";
+import { accountMessage, HOSTED, hostedUrl } from "./hosted";
 
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
@@ -42,6 +42,10 @@ function client(s: Settings): Anthropic {
 /** Turns SDK errors into one line a doctor can act on. */
 export function describeAiError(e: unknown): string {
   if (e instanceof AiUnavailable) return e.message;
+  if (e instanceof Anthropic.APIError) {
+    const account = accountMessage(e.error);
+    if (account) return account;
+  }
   if (e instanceof Anthropic.AuthenticationError)
     return "The Anthropic API key was rejected. Check it in Settings.";
   if (e instanceof Anthropic.PermissionDeniedError)

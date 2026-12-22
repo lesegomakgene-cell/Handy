@@ -12,6 +12,7 @@ import {
 import { broadcast, useStore } from "../store";
 import { LANGUAGES, lang, type LangCode } from "../lib/languages";
 import { patientLine } from "../lib/export";
+import { setActiveConsult } from "../lib/hosted";
 import type { Speaker } from "../lib/types";
 import Conversation from "./Conversation";
 import CaptureBar from "./CaptureBar";
@@ -23,6 +24,11 @@ import QuickPhrases from "./QuickPhrases";
 type Tab = "conversation" | "note" | "phrases" | "assistant" | "documents";
 
 export default function Consult({ id }: { id: string }) {
+  // The website counts each consultation once against the doctor's limit.
+  useEffect(() => {
+    setActiveConsult(id);
+    return () => setActiveConsult("");
+  }, [id]);
   const { consultations, go, endConsultation, updateConsultation, settings } =
     useStore();
   const c = consultations[id];
